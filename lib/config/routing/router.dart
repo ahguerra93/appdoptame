@@ -11,6 +11,7 @@ import '../../features/pets/presentation/pet_detail_screen.dart';
 import '../../features/pets/presentation/pet_filters_screen.dart';
 import '../../features/pets/presentation/pets_dashboard_screen.dart';
 import '../../features/pets/presentation/pets_tab_shell.dart';
+import '../../features/shelters/presentation/shelter_onboarding_screens.dart';
 
 abstract final class AppRoutes {
   static const login = '/login';
@@ -27,6 +28,14 @@ abstract final class AppRoutes {
   static const completeProfile = 'completar-perfil';
   static const idVerificationName = 'id-verification';
   static const idVerification = 'verificar-identidad';
+  static const shelter = 'refugio';
+  static const shelterOverviewName = 'shelter-overview';
+  static const shelterProfileName = 'shelter-profile';
+  static const shelterData = 'datos-del-refugio';
+  static const shelterDataName = 'shelter-data';
+  static const shelterVerificationName = 'shelter-verification';
+  static const shelterApproval = 'aprobacion';
+  static const shelterApprovalName = 'shelter-approval';
 }
 
 abstract final class AppRouter {
@@ -52,6 +61,59 @@ abstract final class AppRouter {
                 GoRoute(
                   path: AppRoutes.home,
                   builder: (context, state) => const HomeScreen(),
+                  routes: [
+                    GoRoute(
+                      parentNavigatorKey: rootNavigatorKey,
+                      path: AppRoutes.shelter,
+                      name: AppRoutes.shelterOverviewName,
+                      builder: (context, state) =>
+                          const ShelterOverviewScreen(),
+                      routes: [
+                        GoRoute(
+                          parentNavigatorKey: rootNavigatorKey,
+                          path: AppRoutes.completeProfile,
+                          name: AppRoutes.shelterProfileName,
+                          builder: (context, state) =>
+                              CompleteProfileScreen.shelter(
+                                onContinue: () => context.pushNamed(
+                                  AppRoutes.shelterDataName,
+                                ),
+                              ),
+                          routes: [
+                            GoRoute(
+                              parentNavigatorKey: rootNavigatorKey,
+                              path: AppRoutes.shelterData,
+                              name: AppRoutes.shelterDataName,
+                              builder: (context, state) =>
+                                  const ShelterDataScreen(),
+                              routes: [
+                                GoRoute(
+                                  parentNavigatorKey: rootNavigatorKey,
+                                  path: AppRoutes.idVerification,
+                                  name: AppRoutes.shelterVerificationName,
+                                  builder: (context, state) =>
+                                      IdVerificationScreen.shelter(
+                                        onContinue: () => context.pushNamed(
+                                          AppRoutes.shelterApprovalName,
+                                        ),
+                                      ),
+                                  routes: [
+                                    GoRoute(
+                                      parentNavigatorKey: rootNavigatorKey,
+                                      path: AppRoutes.shelterApproval,
+                                      name: AppRoutes.shelterApprovalName,
+                                      builder: (context, state) =>
+                                          const ShelterApprovalScreen(),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ],
             ),

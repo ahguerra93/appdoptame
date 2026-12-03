@@ -109,6 +109,9 @@ class HomeScreen extends StatelessWidget {
                                     background: Theme.of(context).primaryColor,
                                     foreground: Colors.white,
                                     child: Image.asset('assets/images/dogs.png'),
+                                    onTap: () => context.pushNamed(
+                                      AppRoutes.shelterOverviewName,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -277,98 +280,91 @@ class _HomeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // final contents = Container(
-    //   constraints: const BoxConstraints(minHeight: 175),
-    //   padding: const EdgeInsets.all(AppDimens.space16),
-    //   child: Column(
-    //     crossAxisAlignment: CrossAxisAlignment.start,
-    //     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    //     children: [
-    //       Text(label, style: AppTextStyles.greeting.copyWith(fontSize: 22, color: foreground)),
-    //       const SizedBox(height: AppDimens.space8),
-    //       Row(
-    //         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    //         children: [if (onTap != null) Icon(Icons.arrow_forward_rounded, color: foreground)],
-    //       ),
-    //     ],
-    //   ),
-    // );
     final pawSize = MediaQuery.sizeOf(context).width * 0.5;
 
     return Material(
       color: background,
       borderRadius: BorderRadius.circular(24),
       clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          Positioned(
-            // Keep only the lower-left quarter of the image in view.
-            right: -pawSize * (0.3),
-            top: -pawSize * (0.1),
-            width: pawSize,
-            height: pawSize,
-            child: RotatedBox(
-              quarterTurns: 2,
-              child: Opacity(
-                opacity: 0.1,
-                child: Image.asset(
-                  'assets/images/dog-paw.png',
-                  color: Colors.white,
-                  // color: Color.fromRGBO(227, 6, 20, 1),
-                  // Theme.of(context).primaryColor
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: onTap,
+          child: Stack(
+            children: [
+              Positioned(
+                // Keep only the lower-left quarter of the image in view.
+                right: -pawSize * 0.3,
+                top: -pawSize * 0.1,
+                width: pawSize,
+                height: pawSize,
+                child: RotatedBox(
+                  quarterTurns: 2,
+                  child: Opacity(
+                    opacity: 0.1,
+                    child: Image.asset(
+                      'assets/images/dog-paw.png',
+                      color: Colors.white,
+                      excludeFromSemantics: true,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-
-          Semantics(
-            button: true,
-            child: InkWell(
-              onTap: onTap,
-              child: Container(
-                constraints: const BoxConstraints(maxHeight: 175),
+              Padding(
                 padding: const EdgeInsets.all(AppDimens.space16),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(label, style: AppTextStyles.greeting.copyWith(fontSize: 22, color: foreground)),
-                    const SizedBox(height: AppDimens.space8),
-                    ?child,
-                    Stack(children: [
-                   
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: AppDimens.space8,
-            right: AppDimens.space16,
-            left: AppDimens.space16,
-            child: Container(
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(50)),
-              width: double.maxFinite,
-              padding: EdgeInsets.symmetric(vertical: 4),
-              child: Center(
-                child: Row(
-                  spacing: 5.0,
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: AppDimens.space8,
                   children: [
                     Text(
-                      actionLabel ?? 'Ver Más',
-                      style: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(color: background, fontWeight: FontWeight.w700),
+                      label,
+                      style: AppTextStyles.greeting.copyWith(
+                        fontSize: 22,
+                        color: foreground,
+                      ),
                     ),
-                    Icon(Icons.arrow_forward_ios_rounded, color: background, size: 16),
+                    SizedBox(height: 64, child: child),
+                    DecoratedBox(
+                      decoration: const ShapeDecoration(
+                        color: Colors.white,
+                        shape: StadiumBorder(),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppDimens.space8,
+                          vertical: AppDimens.space4,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          spacing: AppDimens.space4,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                actionLabel ?? 'Ver Más',
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(
+                                      color: background,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                              ),
+                            ),
+                            Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              color: background,
+                              size: 16,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

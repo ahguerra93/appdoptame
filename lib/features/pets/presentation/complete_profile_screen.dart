@@ -5,10 +5,18 @@ import '../../../app_colors.dart';
 import '../../../app_text_styles.dart';
 import '../../../common/app_dimens.dart';
 import '../../../common/widgets/app_wordmark.dart';
+import '../../../common/widgets/onboarding_preview_field.dart';
 import '../../../config/routing/router.dart';
 
 class CompleteProfileScreen extends StatelessWidget {
-  const CompleteProfileScreen({super.key});
+  const CompleteProfileScreen({super.key}) : _onShelterContinue = null;
+
+  const CompleteProfileScreen.shelter({
+    super.key,
+    required VoidCallback onContinue,
+  }) : _onShelterContinue = onContinue;
+
+  final VoidCallback? _onShelterContinue;
 
   @override
   Widget build(BuildContext context) {
@@ -76,48 +84,52 @@ class CompleteProfileScreen extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'Ingresa la información para estar más cerca de tu huellita.',
+                        _onShelterContinue == null
+                            ? 'Ingresa la información para estar más cerca de tu huellita.'
+                            : 'Completa tus datos como representante del refugio.',
                         style: theme.textTheme.titleMedium,
                       ),
                     ],
                   ),
-                  const _ProfileField(
+                  const OnboardingPreviewField(
                     label: 'Nombre',
                     placeholder: 'Tu nombre',
                     icon: Icons.person_rounded,
                   ),
-                  const _ProfileField(
+                  const OnboardingPreviewField(
                     label: 'Primer apellido',
                     placeholder: 'Tu primer apellido',
                     icon: Icons.person_rounded,
                   ),
-                  const _ProfileField(
+                  const OnboardingPreviewField(
                     label: 'Segundo apellido',
                     placeholder: 'Tu segundo apellido',
                     icon: Icons.person_rounded,
                   ),
-                  const _ProfileField(
+                  const OnboardingPreviewField(
                     label: 'Número celular',
                     placeholder: 'Ingresa 10 dígitos',
                     icon: Icons.phone_android_rounded,
                     example: 'Ej: 55 0000 0000',
                   ),
-                  const _ProfileField(
+                  const OnboardingPreviewField(
                     label: 'Fecha de nacimiento',
                     placeholder: 'DD/MM/AAAA',
                     icon: Icons.cake_rounded,
                   ),
-                  const _ProfileField(
+                  const OnboardingPreviewField(
                     label: 'Dirección',
                     placeholder: 'Ingresa tu dirección',
                     icon: Icons.location_on_rounded,
                   ),
                   LayoutBuilder(
                     builder: (context, constraints) {
-                      const postalCode = _ProfileField(
+                      const postalCode = OnboardingPreviewField(
                         placeholder: 'Código postal',
                       );
-                      const city = _ProfileField(placeholder: 'Ciudad');
+                      const city = OnboardingPreviewField(
+                        placeholder: 'Ciudad',
+                      );
                       final scaledFontSize = MediaQuery.textScalerOf(context)
                           .scale(theme.textTheme.bodyLarge!.fontSize!);
                       if (constraints.maxWidth < scaledFontSize * 22) {
@@ -137,13 +149,14 @@ class CompleteProfileScreen extends StatelessWidget {
                       );
                     },
                   ),
-                  const _ProfileConsent(
-                    text: TextSpan(
-                      text:
-                          'Estoy de acuerdo con que el refugio visite mi '
-                          'domicilio para confirmar mi información.',
+                  if (_onShelterContinue == null)
+                    const _ProfileConsent(
+                      text: TextSpan(
+                        text:
+                            'Estoy de acuerdo con que el refugio visite mi '
+                            'domicilio para confirmar mi información.',
+                      ),
                     ),
-                  ),
                   _ProfileConsent(
                     text: TextSpan(
                       text: 'Acepto la ',
@@ -159,8 +172,9 @@ class CompleteProfileScreen extends StatelessWidget {
                     ),
                   ),
                   FilledButton(
-                    onPressed: () =>
-                        context.pushNamed(AppRoutes.idVerificationName),
+                    onPressed:
+                        _onShelterContinue ??
+                        () => context.pushNamed(AppRoutes.idVerificationName),
                     child: const Text('Guardar'),
                   ),
                 ],
@@ -168,61 +182,6 @@ class CompleteProfileScreen extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ProfileField extends StatelessWidget {
-  const _ProfileField({
-    required this.placeholder,
-    this.label,
-    this.icon,
-    this.example,
-  });
-
-  final String placeholder;
-  final String? label;
-  final IconData? icon;
-  final String? example;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final mutedColor = theme.inputDecorationTheme.hintStyle?.color;
-
-    return MergeSemantics(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppDimens.space8,
-        children: [
-          if (label case final text?)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: AppDimens.space16,
-              ),
-              child: Text(text, style: theme.textTheme.titleMedium),
-            ),
-          InputDecorator(
-            decoration: InputDecoration(
-              prefixIcon: icon == null ? null : Icon(icon),
-            ),
-            child: Text(
-              placeholder,
-              style: theme.textTheme.bodyLarge?.copyWith(color: mutedColor),
-            ),
-          ),
-          if (example case final text?)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: AppDimens.space16,
-              ),
-              child: Text(
-                text,
-                style: theme.textTheme.bodySmall?.copyWith(color: mutedColor),
-              ),
-            ),
-        ],
       ),
     );
   }

@@ -7,7 +7,14 @@ import '../../../common/app_dimens.dart';
 import '../../../common/widgets/app_wordmark.dart';
 
 class IdVerificationScreen extends StatelessWidget {
-  const IdVerificationScreen({super.key});
+  const IdVerificationScreen({super.key}) : _onShelterContinue = null;
+
+  const IdVerificationScreen.shelter({
+    super.key,
+    required VoidCallback onContinue,
+  }) : _onShelterContinue = onContinue;
+
+  final VoidCallback? _onShelterContinue;
 
   @override
   Widget build(BuildContext context) {
@@ -83,8 +90,11 @@ class IdVerificationScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: AppDimens.space16),
                   Text(
-                    'Sube o escanea tu identificación oficial y tu '
-                    'comprobante de domicilio (no mayor a 3 meses).',
+                    _onShelterContinue == null
+                        ? 'Sube o escanea tu identificación oficial y tu '
+                              'comprobante de domicilio (no mayor a 3 meses).'
+                        : 'Estos son los documentos que necesitarás para '
+                              'verificar tu identidad como representante del refugio.',
                     style: theme.textTheme.titleMedium,
                   ),
                   const SizedBox(height: AppDimens.space32 + AppDimens.space8),
@@ -107,13 +117,16 @@ class IdVerificationScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: AppDimens.space32 + AppDimens.space24),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
                       horizontal: AppDimens.space16,
                     ),
                     child: FilledButton(
-                      onPressed: null,
-                      child: Text('Continuar', textAlign: TextAlign.center),
+                      onPressed: _onShelterContinue,
+                      child: const Text(
+                        'Continuar',
+                        textAlign: TextAlign.center,
+                      ),
                     ),
                   ),
                 ],
