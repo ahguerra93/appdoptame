@@ -6,8 +6,8 @@ import '../../../app_text_styles.dart';
 import '../../../common/app_dimens.dart';
 import '../../../config/routing/router.dart';
 import 'adoption_preview.dart';
-
 import 'preview_card.dart';
+import 'preview_pet_grid.dart';
 import 'preview_pets.dart';
 
 enum _FavoritesTab {
@@ -141,46 +141,13 @@ class _FavoritePetsScreenState extends State<FavoritePetsScreen> {
                       ),
                     )
                   else
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppDimens.space16,
-                      ),
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          const gap = AppDimens.space16;
-                          final scaledNameSize = MediaQuery.textScalerOf(
-                            context,
-                          ).scale(21);
-                          final twoColumns =
-                              constraints.maxWidth >= 256 &&
-                              scaledNameSize <= 30;
-                          final cardWidth = twoColumns
-                              ? (constraints.maxWidth - gap) / 2
-                              : constraints.maxWidth;
-
-                          return Wrap(
-                            spacing: gap,
-                            runSpacing: gap,
-                            children: [
-                              for (final pet in _favorites)
-                                SizedBox(
-                                  key: ValueKey(pet.name),
-                                  width: cardWidth,
-                                  child: _FavoritePetCard(
-                                    pet: pet,
-                                    buttonColor: blue,
-                                    imageHeight: (cardWidth * 1.14).clamp(
-                                      0,
-                                      280,
-                                    ),
-                                    onRemove: () => setState(() {
-                                      _favorites.remove(pet);
-                                    }),
-                                  ),
-                                ),
-                            ],
-                          );
-                        },
+                    PreviewPetGrid(
+                      pets: _favorites,
+                      buildCard: (pet, imageHeight) => _FavoritePetCard(
+                        pet: pet,
+                        buttonColor: blue,
+                        imageHeight: imageHeight,
+                        onRemove: () => setState(() => _favorites.remove(pet)),
                       ),
                     ),
                 ],

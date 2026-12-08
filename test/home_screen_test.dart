@@ -5,6 +5,44 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('Perfil switches views and can return to login', (tester) async {
+    final router = AppRouter.createRouter(initialLocation: AppRoutes.home);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(routerConfig: router, theme: AppTheme.light),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('user'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Perfil'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('user'), findsOneWidget);
+    await tester.tap(find.text('Cambiar a la vista de refugio'));
+    await tester.pumpAndSettle();
+    expect(
+      router.routeInformationProvider.value.uri.path,
+      AppRoutes.shelterRequests,
+    );
+    expect(find.text('Solicitudes de adopción'), findsOneWidget);
+    expect(find.text('user'), findsNothing);
+
+    await tester.tap(find.byTooltip('Perfil'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cambiar a la vista de adopción'));
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, AppRoutes.home);
+    expect(find.text('user'), findsNothing);
+
+    await tester.tap(find.bySemanticsLabel('Perfil'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cerrar sesión'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('emailField')), findsOneWidget);
+    expect(router.routeInformationProvider.value.uri.path, AppRoutes.login);
+    expect(router.canPop(), isFalse);
+  });
+
   for (final themeMode in [ThemeMode.light, ThemeMode.dark]) {
     testWidgets('Inicio carousels scroll independently in ${themeMode.name}', (
       tester,

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/admin/presentation/admin_requests.dart';
+import '../../features/admin/presentation/admin_review_screens.dart';
+import '../../features/admin/presentation/admin_tab_shell.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/pets/presentation/adoption_overview_screen.dart';
 import '../../features/pets/presentation/complete_profile_screen.dart';
@@ -11,7 +14,12 @@ import '../../features/pets/presentation/pet_detail_screen.dart';
 import '../../features/pets/presentation/pet_filters_screen.dart';
 import '../../features/pets/presentation/pets_dashboard_screen.dart';
 import '../../features/pets/presentation/pets_tab_shell.dart';
+import '../../features/shelters/presentation/shelter_add_dog_screen.dart';
+import '../../features/shelters/presentation/shelter_adoption_detail_screen.dart';
+import '../../features/shelters/presentation/shelter_adoption_session.dart';
+import '../../features/shelters/presentation/shelter_management_screens.dart';
 import '../../features/shelters/presentation/shelter_onboarding_screens.dart';
+import '../../features/shelters/presentation/shelter_tab_shell.dart';
 
 abstract final class AppRoutes {
   static const login = '/login';
@@ -36,6 +44,20 @@ abstract final class AppRoutes {
   static const shelterVerificationName = 'shelter-verification';
   static const shelterApproval = 'aprobacion';
   static const shelterApprovalName = 'shelter-approval';
+  static const shelterRequests = '/refugio/solicitudes';
+  static const shelterDogs = '/refugio/perros';
+  static const shelterAddDog = 'nuevo';
+  static const shelterAddDogName = 'shelter-add-dog';
+  static const shelterAdoptionId = 'adoptionId';
+  static const shelterAdoptionDetail = ':$shelterAdoptionId';
+  static const shelterRequestDetailName = 'shelter-request-detail';
+  static const shelterInProgressDetailName = 'shelter-in-progress-detail';
+  static const adminShelters = '/administracion/refugios';
+  static const adminAdoptions = '/administracion/adopciones';
+  static const adminRequestId = 'requestId';
+  static const adminRequestDetail = ':$adminRequestId';
+  static const adminShelterDetailName = 'admin-shelter-detail';
+  static const adminAdoptionDetailName = 'admin-adoption-detail';
 }
 
 abstract final class AppRouter {
@@ -52,6 +74,23 @@ abstract final class AppRouter {
           builder: (BuildContext context, GoRouterState state) =>
               const LoginScreen(),
         ),
+        StatefulShellRoute.indexedStack(
+          builder: (context, state, navigationShell) => navigationShell,
+          branches: [
+            _adopterMode(rootNavigatorKey),
+            _shelterMode(rootNavigatorKey),
+            _adminMode(),
+          ],
+        ),
+      ],
+    );
+  }
+
+  static StatefulShellBranch _adopterMode(
+    GlobalKey<NavigatorState> rootNavigatorKey,
+  ) {
+    return StatefulShellBranch(
+      routes: [
         StatefulShellRoute.indexedStack(
           builder: (context, state, navigationShell) =>
               PetsTabShell(navigationShell: navigationShell),
@@ -183,4 +222,114 @@ abstract final class AppRouter {
       ],
     );
   }
+
+  static StatefulShellBranch _shelterMode(
+    GlobalKey<NavigatorState> rootNavigatorKey,
+  ) => StatefulShellBranch(
+    routes: [
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            ShelterTabShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.shelterRequests,
+                builder: (context, state) => const ShelterRequestsScreen(),
+                routes: [
+                  _adoptionDetailRoute(
+                    AppRoutes.shelterRequestDetailName,
+                    ShelterAdoptionStatus.pending,
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.shelterDogs,
+                builder: (context, state) => ShelterDogsScreen(
+                  initiallyInProgress:
+                      state.topRoute?.name ==
+                      AppRoutes.shelterInProgressDetailName,
+                ),
+                routes: [
+                  GoRoute(
+                    parentNavigatorKey: rootNavigatorKey,
+                    path: AppRoutes.shelterAddDog,
+                    name: AppRoutes.shelterAddDogName,
+                    builder: (context, state) => const ShelterAddDogScreen(),
+                  ),
+                  _adoptionDetailRoute(
+                    AppRoutes.shelterInProgressDetailName,
+                    ShelterAdoptionStatus.inProgress,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+
+  static GoRoute _adoptionDetailRoute(
+    String name,
+    ShelterAdoptionStatus expectedStatus,
+  ) => GoRoute(
+    path: AppRoutes.shelterAdoptionDetail,
+    name: name,
+    builder: (context, state) => ShelterAdoptionDetailScreen(
+      adoptionId: state.pathParameters[AppRoutes.shelterAdoptionId]!,
+      expectedStatus: expectedStatus,
+    ),
+  );
+
+  static StatefulShellBranch _adminMode() => StatefulShellBranch(
+    routes: [
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            AdminTabShell(navigationShell: navigationShell),
+        branches: [
+          _adminRequestsBranch(
+            AppRoutes.adminShelters,
+            AppRoutes.adminShelterDetailName,
+            AdminRequestCategory.shelters,
+          ),
+          _adminRequestsBranch(
+            AppRoutes.adminAdoptions,
+            AppRoutes.adminAdoptionDetailName,
+            AdminRequestCategory.adoptions,
+          ),
+        ],
+      ),
+    ],
+  );
+
+  static StatefulShellBranch _adminRequestsBranch(
+    String path,
+    String detailRouteName,
+    AdminRequestCategory category,
+  ) => StatefulShellBranch(
+    routes: [
+      GoRoute(
+        path: path,
+        builder: (context, state) => AdminRequestsScreen(
+          category: category,
+          detailRouteName: detailRouteName,
+        ),
+        routes: [
+          GoRoute(
+            path: AppRoutes.adminRequestDetail,
+            name: detailRouteName,
+            builder: (context, state) => AdminRequestDetailScreen(
+              category: category,
+              requestId: state.pathParameters[AppRoutes.adminRequestId]!,
+            ),
+          ),
+        ],
+      ),
+    ],
+  );
 }

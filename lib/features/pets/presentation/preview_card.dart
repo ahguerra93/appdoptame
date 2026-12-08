@@ -10,18 +10,12 @@ class PreviewCardSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const radius = BorderRadius.all(Radius.circular(30));
+    const radius = BorderRadius.all(Radius.circular(25));
 
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.09),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.09), blurRadius: 18, offset: const Offset(0, 6))],
       ),
       child: Material(
         color: Theme.of(context).colorScheme.surface,
@@ -34,11 +28,7 @@ class PreviewCardSurface extends StatelessWidget {
 }
 
 class PreviewCardCaption extends StatelessWidget {
-  const PreviewCardCaption({
-    required this.title,
-    required this.subtitle,
-    super.key,
-  });
+  const PreviewCardCaption({required this.title, required this.subtitle, super.key});
 
   final String title;
   final String subtitle;
@@ -52,20 +42,9 @@ class PreviewCardCaption extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: AppTextStyles.greeting.copyWith(
-              fontSize: 21,
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
+          Text(title, style: AppTextStyles.greeting.copyWith(fontSize: 21, color: theme.colorScheme.onSurface)),
           const SizedBox(height: AppDimens.space8),
-          Text(
-            subtitle,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
-          ),
+          Text(subtitle, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w800)),
         ],
       ),
     );

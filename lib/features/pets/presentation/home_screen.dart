@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:go_router/go_router.dart';
 
 import '../../../app_colors.dart';
 import '../../../app_text_styles.dart';
 import '../../../common/app_dimens.dart';
+import '../../../common/widgets/blue_section_header.dart';
 import '../../../config/routing/router.dart';
 import 'preview_card.dart';
 import 'preview_pets.dart';
@@ -32,29 +34,9 @@ class HomeScreen extends StatelessWidget {
         primary: false,
         padding: const EdgeInsets.only(bottom: AppDimens.space16),
         children: [
-          ColoredBox(
-            color: AppColors.primaryDark,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SafeArea(
-                  bottom: false,
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 620),
-                      child: Padding(padding: const EdgeInsets.fromLTRB(16, 24, 16, 24), child: const _HomeGreeting()),
-                    ),
-                  ),
-                ),
-                Container(
-                  height: AppDimens.space24,
-                  decoration: BoxDecoration(
-                    color: background,
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                  ),
-                ),
-              ],
-            ),
+          BlueSectionHeader(
+            contentBackground: background,
+            child: const _HomeGreeting(),
           ),
           SafeArea(
             top: false,
@@ -178,11 +160,6 @@ class _HomeGreeting extends StatelessWidget {
       header: true,
       child: Text('¡Qué alegría verte!', style: AppTextStyles.greeting.copyWith(color: Colors.white, fontSize: 32)),
     );
-    const icons = [
-      (icon: Icons.person_rounded, label: 'Perfil'),
-      (icon: Icons.notifications_rounded, label: 'Notificaciones'),
-    ];
-
     return LayoutBuilder(
       builder: (context, constraints) {
         final stackHeadline = constraints.maxWidth < 320 || MediaQuery.textScalerOf(context).scale(32) > 40;
@@ -201,17 +178,29 @@ class _HomeGreeting extends StatelessWidget {
                     children: [greeting, if (!stackHeadline) headline],
                   ),
                 ),
-                for (final icon in icons)
-                  Semantics(
-                    container: true,
-                    label: icon.label,
-                    child: CircleAvatar(
-                      radius: 22,
+                Tooltip(
+                  message: 'Perfil',
+                  excludeFromSemantics: true,
+                  child: IconButton(
+                    style: IconButton.styleFrom(
                       backgroundColor: Colors.white10,
                       foregroundColor: Colors.white,
-                      child: Icon(icon.icon),
+                      minimumSize: const Size.square(44),
                     ),
+                    onPressed: () => Scaffold.of(context).openEndDrawer(),
+                    icon: const Icon(Icons.person_rounded, semanticLabel: 'Perfil'),
                   ),
+                ),
+                Semantics(
+                  container: true,
+                  label: 'Notificaciones',
+                  child: const CircleAvatar(
+                    radius: 22,
+                    backgroundColor: Colors.white10,
+                    foregroundColor: Colors.white,
+                    child: Icon(Icons.notifications_rounded),
+                  ),
+                ),
               ],
             ),
             if (stackHeadline) headline,
@@ -291,6 +280,7 @@ class _HomeTile extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Stack(
+            fit: StackFit.passthrough,
             children: [
               Positioned(
                 // Keep only the lower-left quarter of the image in view.
@@ -310,56 +300,71 @@ class _HomeTile extends StatelessWidget {
                   ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.all(AppDimens.space16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  spacing: AppDimens.space8,
-                  children: [
-                    Text(
-                      label,
-                      style: AppTextStyles.greeting.copyWith(
-                        fontSize: 22,
-                        color: foreground,
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 175),
+                // Keep the artwork at its natural scale and crop it at the tile edge.
+                child: OverflowBox(
+                  alignment: AlignmentDirectional.topStart,
+                  fit: OverflowBoxFit.deferToChild,
+                  maxHeight: double.infinity,
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppDimens.space16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: AppDimens.space8,
+                      children: [
+                        Text(
+                          label,
+                          style: AppTextStyles.greeting.copyWith(
+                            fontSize: 22,
+                            color: foreground,
+                          ),
+                        ),
+                        ?child,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              PositionedDirectional(
+                bottom: AppDimens.space8,
+                start: AppDimens.space16,
+                end: AppDimens.space16,
+                child: DecoratedBox(
+                  decoration: const ShapeDecoration(
+                    color: Colors.white,
+                    shape: StadiumBorder(),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppDimens.space4,
+                    ),
+                    child: OverflowBox(
+                      fit: OverflowBoxFit.deferToChild,
+                      minWidth: 0,
+                      maxWidth: double.infinity,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 5,
+                        children: [
+                          Text(
+                            actionLabel ?? 'Ver Más',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  color: background,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                          Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            color: background,
+                            size: 16,
+                          ),
+                        ],
                       ),
                     ),
-                    SizedBox(height: 64, child: child),
-                    DecoratedBox(
-                      decoration: const ShapeDecoration(
-                        color: Colors.white,
-                        shape: StadiumBorder(),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppDimens.space8,
-                          vertical: AppDimens.space4,
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          spacing: AppDimens.space4,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                actionLabel ?? 'Ver Más',
-                                textAlign: TextAlign.center,
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(
-                                      color: background,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                              ),
-                            ),
-                            Icon(
-                              Icons.arrow_forward_ios_rounded,
-                              color: background,
-                              size: 16,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ],

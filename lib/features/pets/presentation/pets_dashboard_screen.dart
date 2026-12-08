@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_card_swiper/flutter_card_swiper.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../common/widgets/app_wordmark.dart';
@@ -6,6 +7,12 @@ import '../../../config/routing/router.dart';
 import 'bimba_preview.dart';
 import 'pet_attribute_chip.dart';
 import 'pet_filters_screen.dart';
+import 'preview_pets.dart';
+
+const _dashboardPets = <PreviewPet>[
+  (name: BimbaPreview.name, age: BimbaPreview.age, imageAsset: BimbaPreview.imageAsset),
+  ...previewPets,
+];
 
 class PetsDashboardScreen extends StatefulWidget {
   const PetsDashboardScreen({super.key});
@@ -16,6 +23,7 @@ class PetsDashboardScreen extends StatefulWidget {
 
 class _PetsDashboardScreenState extends State<PetsDashboardScreen> {
   PetFilterSelection _filters = const PetFilterSelection();
+  int? _frontCardIndex = 0;
 
   Future<void> _openFilters() async {
     final selection = await context.pushNamed<PetFilterSelection>(AppRoutes.petFiltersName, extra: _filters);
@@ -31,6 +39,8 @@ class _PetsDashboardScreenState extends State<PetsDashboardScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final imageHeight = (MediaQuery.sizeOf(context).width * 0.87).clamp(270.0, 370.0);
+    final textScaler = MediaQuery.textScalerOf(context);
+    final captionHeight = 220.0 + (textScaler.scale(100) - 100).clamp(0.0, double.infinity);
 
     return Scaffold(
       body: SafeArea(
@@ -48,7 +58,7 @@ class _PetsDashboardScreenState extends State<PetsDashboardScreen> {
                     child: FittedBox(fit: BoxFit.scaleDown, child: AppWordmark(fontSize: 24)),
                   ),
                   const SizedBox(width: 8),
-                  _HeaderIcon(icon: Icons.notifications_none_rounded, onTap: _logout),
+                  _HeaderIcon(icon: Icons.notifications_none_rounded, onTap: () {}),
                 ],
               ),
             ),
@@ -66,7 +76,51 @@ class _PetsDashboardScreenState extends State<PetsDashboardScreen> {
                     style: theme.textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 24),
-                  _PetCard(imageHeight: imageHeight),
+                  SizedBox(
+                    height: imageHeight + captionHeight + 16,
+                    child: _frontCardIndex == null
+                        ? Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Ya viste a todos los perros',
+                                  style: theme.textTheme.titleLarge,
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 16),
+                                FilledButton(
+                                  onPressed: () => setState(() => _frontCardIndex = 0),
+                                  child: const Text('Volver a ver'),
+                                ),
+                              ],
+                            ),
+                          )
+                        : CardSwiper(
+                            cardsCount: _dashboardPets.length,
+                            numberOfCardsDisplayed: 2,
+                            isLoop: false,
+                            allowedSwipeDirection: const AllowedSwipeDirection.symmetric(horizontal: true),
+                            padding: const EdgeInsets.only(bottom: 16),
+                            scale: 0.96,
+                            backCardOffset: const Offset(0, 16),
+                            onSwipe: (_, nextIndex, _) {
+                              setState(() => _frontCardIndex = nextIndex);
+                              return true;
+                            },
+                            cardBuilder: (context, index, _, _) {
+                              final pet = _dashboardPets[index];
+                              final isFront = index == _frontCardIndex;
+                              return IgnorePointer(
+                                ignoring: !isFront,
+                                child: ExcludeSemantics(
+                                  excluding: !isFront,
+                                  child: _PetCard(key: ValueKey(pet.imageAsset), pet: pet, isFront: isFront),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
                 ],
               ),
             ),
@@ -109,14 +163,17 @@ class _HeaderIcon extends StatelessWidget {
 }
 
 class _PetCard extends StatelessWidget {
-  const _PetCard({required this.imageHeight});
+  const _PetCard({super.key, required this.pet, required this.isFront});
 
-  final double imageHeight;
+  final PreviewPet pet;
+  final bool isFront;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final isBimba = pet.imageAsset == BimbaPreview.imageAsset;
+    final VoidCallback? openDetails = isBimba && isFront ? () => context.pushNamed(AppRoutes.petDetailName) : null;
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(32),
@@ -128,28 +185,36 @@ class _PetCard extends StatelessWidget {
         color: scheme.surface,
         borderRadius: BorderRadius.circular(32),
         clipBehavior: Clip.antiAlias,
-        child: Semantics(
-          button: true,
-          label: 'Ver detalles de ${BimbaPreview.name}',
-          child: InkWell(
-            onTap: () => context.pushNamed(AppRoutes.petDetailName),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Ink.image(
-                  image: const AssetImage(BimbaPreview.imageAsset),
-                  key: const Key('featuredPetImage'),
-                  height: imageHeight,
-                  fit: BoxFit.cover,
-                  alignment: const Alignment(0, -0.25),
-                ),
-                Padding(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Ink.image(
+                    image: AssetImage(pet.imageAsset),
+                    key: isBimba ? const Key('featuredPetImage') : null,
+                    fit: BoxFit.cover,
+                    alignment: const Alignment(0, -0.25),
+                    child: InkWell(onTap: openDetails, excludeFromSemantics: true, canRequestFocus: false),
+                  ),
+                  if (isFront) PositionedDirectional(end: 16, bottom: 16, child: _LikeButton(petName: pet.name)),
+                ],
+              ),
+            ),
+            Semantics(
+              button: openDetails != null,
+              label: openDetails == null ? null : 'Ver detalles de ${pet.name}',
+              child: InkWell(
+                onTap: openDetails,
+                child: Padding(
                   padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        BimbaPreview.name,
+                        pet.name,
                         style: theme.textTheme.displayLarge?.copyWith(
                           fontSize: 42,
                           fontWeight: FontWeight.w800,
@@ -159,22 +224,47 @@ class _PetCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        BimbaPreview.age,
+                        pet.age,
                         style: theme.textTheme.titleLarge?.copyWith(
                           color: scheme.onSurface,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 20),
-                      const BimbaSummaryChips(),
+                      if (isBimba) ...[const SizedBox(height: 20), const BimbaSummaryChips()],
                     ],
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
+    );
+  }
+}
+
+class _LikeButton extends StatefulWidget {
+  const _LikeButton({required this.petName});
+
+  final String petName;
+
+  @override
+  State<_LikeButton> createState() => _LikeButtonState();
+}
+
+class _LikeButtonState extends State<_LikeButton> {
+  bool _isLiked = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton.filled(
+      style: IconButton.styleFrom(minimumSize: const Size.square(64)),
+      iconSize: 30,
+      tooltip: _isLiked ? 'Quitar Me gusta a ${widget.petName}' : 'Me gusta ${widget.petName}',
+      isSelected: _isLiked,
+      onPressed: () => setState(() => _isLiked = !_isLiked),
+      icon: const Icon(Icons.favorite_border_rounded),
+      selectedIcon: const Icon(Icons.favorite_rounded),
     );
   }
 }
