@@ -1,4 +1,4 @@
-package com.example.appdoptame
+package com.ahg.appdoptame
 
 import io.flutter.embedding.android.FlutterActivity
 

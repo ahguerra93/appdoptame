@@ -1,0 +1,668 @@
+{
+  "info": {
+    "name": "AppD\u00f3ptame dev access checks",
+    "description": "Manual dev-only requests. Keep passwords and access tokens in Postman Local Vault. Use the API checks in order; the Storage folder requires the draft upload phase and the admin request requires submission. Never save Auth response examples.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://uaiqnxrokvqegmuczjrr.supabase.co"
+    },
+    {
+      "key": "publishable_key",
+      "value": ""
+    },
+    {
+      "key": "adopter-a_id",
+      "value": ""
+    },
+    {
+      "key": "adopter-b_id",
+      "value": ""
+    },
+    {
+      "key": "shelter-a_id",
+      "value": ""
+    },
+    {
+      "key": "shelter-b_id",
+      "value": ""
+    },
+    {
+      "key": "admin_id",
+      "value": ""
+    },
+    {
+      "key": "shelter_a_id",
+      "value": ""
+    },
+    {
+      "key": "shelter_b_id",
+      "value": ""
+    },
+    {
+      "key": "identity_object_key",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Sign in",
+      "item": [
+        {
+          "name": "Sign in - adopter-a",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{publishable_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/auth/v1/token?grant_type=password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"appdoptame-adopter-a@example.com\",\n  \"password\": \"{{vault:appdoptame-adopter-a-password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Sign-in succeeded\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    const session = pm.response.json();",
+                  "    pm.test(\"Access token present\", () => pm.expect(session.access_token).to.be.a(\"string\"));",
+                  "    await pm.vault.set(\"appdoptame-adopter-a-token\", session.access_token);",
+                  "    pm.collectionVariables.set(\"adopter-a_id\", session.user.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in - adopter-b",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{publishable_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/auth/v1/token?grant_type=password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"appdoptame-adopter-b@example.com\",\n  \"password\": \"{{vault:appdoptame-adopter-b-password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Sign-in succeeded\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    const session = pm.response.json();",
+                  "    pm.test(\"Access token present\", () => pm.expect(session.access_token).to.be.a(\"string\"));",
+                  "    await pm.vault.set(\"appdoptame-adopter-b-token\", session.access_token);",
+                  "    pm.collectionVariables.set(\"adopter-b_id\", session.user.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in - shelter-a",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{publishable_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/auth/v1/token?grant_type=password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"appdoptame-shelter-a@example.com\",\n  \"password\": \"{{vault:appdoptame-shelter-a-password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Sign-in succeeded\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    const session = pm.response.json();",
+                  "    pm.test(\"Access token present\", () => pm.expect(session.access_token).to.be.a(\"string\"));",
+                  "    await pm.vault.set(\"appdoptame-shelter-a-token\", session.access_token);",
+                  "    pm.collectionVariables.set(\"shelter-a_id\", session.user.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in - shelter-b",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{publishable_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/auth/v1/token?grant_type=password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"appdoptame-shelter-b@example.com\",\n  \"password\": \"{{vault:appdoptame-shelter-b-password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Sign-in succeeded\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    const session = pm.response.json();",
+                  "    pm.test(\"Access token present\", () => pm.expect(session.access_token).to.be.a(\"string\"));",
+                  "    await pm.vault.set(\"appdoptame-shelter-b-token\", session.access_token);",
+                  "    pm.collectionVariables.set(\"shelter-b_id\", session.user.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in - admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{publishable_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/auth/v1/token?grant_type=password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"appdoptame-admin@example.com\",\n  \"password\": \"{{vault:appdoptame-admin-password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Sign-in succeeded\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    const session = pm.response.json();",
+                  "    pm.test(\"Access token present\", () => pm.expect(session.access_token).to.be.a(\"string\"));",
+                  "    await pm.vault.set(\"appdoptame-admin-token\", session.access_token);",
+                  "    pm.collectionVariables.set(\"admin_id\", session.user.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. API permissions",
+      "item": [
+        {
+          "name": "Adopter A - own profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{publishable_key}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vault:appdoptame-adopter-a-token}}"
+              }
+            ],
+            "url": "{{base_url}}/rest/v1/profiles?select=id,first_name"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Only own profile\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const rows = pm.response.json();",
+                  "    pm.expect(rows).to.have.lengthOf(1);",
+                  "    pm.expect(rows[0].id).to.equal(pm.collectionVariables.get(\"adopter-a_id\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Adopter A - other profile denied",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{publishable_key}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vault:appdoptame-adopter-a-token}}"
+              }
+            ],
+            "url": "{{base_url}}/rest/v1/profiles?select=id&id=eq.{{adopter-b_id}}"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Other profile hidden\", () => { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.eql([]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Adopter A - catalog",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{publishable_key}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vault:appdoptame-adopter-a-token}}"
+              }
+            ],
+            "url": "{{base_url}}/rest/v1/pets?select=id,name,shelter_id,listing_status"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Only listed pets\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const rows = pm.response.json();",
+                  "    pm.expect(rows.every(row => row.listing_status === \"listed\")).to.be.true;",
+                  "    pm.expect(rows.some(row => row.name === \"QA Bimba\")).to.be.true;",
+                  "    pm.expect(rows.some(row => row.name === \"QA Coco\")).to.be.true;",
+                  "    pm.collectionVariables.set(\"shelter_a_id\", rows.find(row => row.name === \"QA Bimba\").shelter_id);",
+                  "    pm.collectionVariables.set(\"shelter_b_id\", rows.find(row => row.name === \"QA Coco\").shelter_id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Adopter A - favorites",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{publishable_key}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vault:appdoptame-adopter-a-token}}"
+              }
+            ],
+            "url": "{{base_url}}/rest/v1/favorites?select=profile_id,pet_id"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Own favorites only\", () => { pm.response.to.have.status(200); pm.expect(pm.response.json().every(row => row.profile_id === pm.collectionVariables.get(\"adopter-a_id\"))).to.be.true; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Shelter A - own applications",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{publishable_key}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vault:appdoptame-shelter-a-token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/rest/v1/rpc/shelter_adoption_requests",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shelter\": \"{{shelter_a_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Only verified applicant contact fields\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const rows = pm.response.json();",
+                  "    pm.expect(rows).to.have.lengthOf(1);",
+                  "    pm.expect(rows[0]).to.have.all.keys(\"request_id\",\"pet_id\",\"status\",\"created_at\",\"review_due_at\",\"applicant_first_name\",\"applicant_first_surname\",\"applicant_second_surname\",\"applicant_phone\",\"applicant_city\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Shelter A - Shelter B applications denied",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{publishable_key}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vault:appdoptame-shelter-a-token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/rest/v1/rpc/shelter_adoption_requests",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shelter\": \"{{shelter_b_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Other shelter applications hidden\", () => { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.eql([]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Shelter A - verification denied",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{publishable_key}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vault:appdoptame-shelter-a-token}}"
+              }
+            ],
+            "url": "{{base_url}}/rest/v1/identity_verifications?select=id&profile_id=eq.{{adopter-a_id}}"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Adopter verification hidden\", () => { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.eql([]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin - submitted identity reviews",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{publishable_key}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vault:appdoptame-admin-token}}"
+              }
+            ],
+            "url": "{{base_url}}/rest/v1/identity_verifications?select=id,status"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Submitted verifications visible\", () => { pm.response.to.have.status(200); pm.expect(pm.response.json().length).to.be.at.least(3); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Storage downloads",
+      "item": [
+        {
+          "name": "Adopter B - download own identity test file",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{publishable_key}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vault:appdoptame-adopter-b-token}}"
+              }
+            ],
+            "url": "{{base_url}}/storage/v1/object/authenticated/identity-documents/{{identity_object_key}}"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Owner can download\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Shelter A - identity file denied",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{publishable_key}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vault:appdoptame-shelter-a-token}}"
+              }
+            ],
+            "url": "{{base_url}}/storage/v1/object/authenticated/identity-documents/{{identity_object_key}}"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Shelter denied\", () => pm.expect([400,401,403,404]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin - submitted identity file",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{publishable_key}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vault:appdoptame-admin-token}}"
+              }
+            ],
+            "url": "{{base_url}}/storage/v1/object/authenticated/identity-documents/{{identity_object_key}}"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Admin can read submitted ID\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.variables.get(\"base_url\") !== \"https://uaiqnxrokvqegmuczjrr.supabase.co\") {",
+          "    throw new Error(\"This collection is restricted to AppDoptame dev.\");",
+          "}",
+          "if (!String(pm.variables.get(\"publishable_key\") || \"\").startsWith(\"sb_publishable_\")) {",
+          "    throw new Error(\"Set the dev publishable key. Do not use a secret or service-role key.\");",
+          "}"
+        ]
+      }
+    }
+  ]
+}

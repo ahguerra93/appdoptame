@@ -30,10 +30,6 @@ class _PetsDashboardScreenState extends State<PetsDashboardScreen> {
     if (mounted && selection != null) _filters = selection;
   }
 
-  void _logout() async {
-    context.go(AppRoutes.login);
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
