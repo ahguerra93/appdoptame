@@ -176,7 +176,6 @@ class _FavoritePetCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    void openDetails() => context.pushNamed(AppRoutes.petDetailName);
 
     return PreviewCardSurface(
       child: Stack(
@@ -188,7 +187,7 @@ class _FavoritePetCard extends StatelessWidget {
                 button: true,
                 label: 'Ver detalles de ${pet.name}',
                 child: InkWell(
-                  onTap: openDetails,
+                  onTap: () => context.pushNamed(AppRoutes.petDetailName),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

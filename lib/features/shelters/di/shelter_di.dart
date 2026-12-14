@@ -1,0 +1,104 @@
+import 'package:get_it/get_it.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../data/supabase_pet_creation_repository.dart';
+import '../data/supabase_pet_profile_repository.dart';
+import '../data/supabase_shelter_adoption_repository.dart';
+import '../data/supabase_shelter_directory_repository.dart';
+import '../data/supabase_shelter_inventory_repository.dart';
+import '../domain/create_pet_use_case.dart';
+import '../domain/load_shelter_directory.dart';
+import '../domain/load_shelter_inventory.dart';
+import '../domain/pet_creation_repository.dart';
+import '../domain/shelter_adoption_repository.dart';
+import '../domain/shelter_adoption_use_cases.dart';
+import '../domain/shelter_directory_repository.dart';
+import '../domain/shelter_inventory_repository.dart';
+import '../domain/update_pet_profile.dart';
+import '../presentation/cubit/add_pet_cubit.dart';
+import '../presentation/cubit/edit_pet_cubit.dart';
+import '../presentation/cubit/shelter_adoption_detail_cubit.dart';
+import '../presentation/cubit/shelter_adoption_list_cubit.dart';
+import '../presentation/cubit/shelter_directory_cubit.dart';
+import '../presentation/cubit/shelter_inventory_cubit.dart';
+import '../presentation/pet_photo_picker.dart';
+
+void registerShelters(GetIt locator) {
+  locator.registerLazySingleton<ShelterDirectoryRepository>(
+    () => SupabaseShelterDirectoryRepository(locator<SupabaseClient>()),
+  );
+  locator.registerLazySingleton(
+    () => LoadShelterDirectory(locator<ShelterDirectoryRepository>()),
+  );
+  locator.registerFactory(() => ShelterDirectoryCubit(locator()));
+  locator.registerLazySingleton<PetCreationRepository>(
+    () => SupabasePetCreationRepository(locator<SupabaseClient>()),
+  );
+  locator.registerLazySingleton<PetPhotoStorage>(
+    () => SupabasePetPhotoStorage(locator<SupabaseClient>()),
+  );
+  locator.registerLazySingleton<PetPhotoPicker>(
+    () => DevicePetPhotoPicker(ImagePicker()),
+  );
+  locator.registerLazySingleton(
+    () => CreatePetUseCase(
+      locator<PetCreationRepository>(),
+      locator<PetPhotoStorage>(),
+    ),
+  );
+  locator.registerFactoryParam<AddPetCubit, String, void>(
+    (representativeId, _) =>
+        AddPetCubit(locator<CreatePetUseCase>(), representativeId),
+  );
+  locator.registerLazySingleton<PetProfileRepository>(
+    () => SupabasePetProfileRepository(locator<SupabaseClient>()),
+  );
+  locator.registerLazySingleton(
+    () => UpdatePetProfile(locator<PetProfileRepository>()),
+  );
+  locator.registerFactoryParam<EditPetCubit, String, String>(
+    (representativeId, petId) => EditPetCubit(
+      locator<LoadShelterInventory>(),
+      locator<UpdatePetProfile>(),
+      representativeId,
+      petId,
+    ),
+  );
+  locator.registerLazySingleton<ShelterInventoryRepository>(
+    () => SupabaseShelterInventoryRepository(locator<SupabaseClient>()),
+  );
+  locator.registerLazySingleton(
+    () => LoadShelterInventory(locator<ShelterInventoryRepository>()),
+  );
+  locator.registerFactoryParam<ShelterInventoryCubit, String, void>(
+    (representativeId, _) => ShelterInventoryCubit(
+      locator<LoadShelterInventory>(),
+      representativeId,
+    ),
+  );
+  locator.registerLazySingleton<ShelterAdoptionRepository>(
+    () => SupabaseShelterAdoptionRepository(locator<SupabaseClient>()),
+  );
+  locator.registerLazySingleton(
+    () => LoadShelterAdoptions(locator<ShelterAdoptionRepository>()),
+  );
+  locator.registerLazySingleton(
+    () => FindShelterAdoption(locator<ShelterAdoptionRepository>()),
+  );
+  locator.registerLazySingleton(
+    () => DecideShelterAdoption(locator<ShelterAdoptionRepository>()),
+  );
+  locator.registerFactoryParam<ShelterAdoptionListCubit, String, void>(
+    (accountId, _) =>
+        ShelterAdoptionListCubit(locator<LoadShelterAdoptions>(), accountId),
+  );
+  locator.registerFactoryParam<ShelterAdoptionDetailCubit, String, String>(
+    (accountId, requestId) => ShelterAdoptionDetailCubit(
+      locator<FindShelterAdoption>(),
+      locator<DecideShelterAdoption>(),
+      accountId,
+      requestId,
+    ),
+  );
+}

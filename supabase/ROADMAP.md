@@ -47,7 +47,11 @@ Keep schema and policy changes in [versioned migrations](migrations/). Update th
 
 ## 4. Flutter integration and notifications
 
+- [x] Deploy the read-only account access RPC to dev. Verified expected flags for the five retained QA users under authenticated database roles and verified anonymous HTTP denial.
 - [ ] Connect Flutter repositories to Supabase Auth, the Data API, and the workflow functions. Keep image storage behind a replaceable interface and UI state in Cubits.
+- [x] Deploy [`list-pets`](functions/list-pets/README.md) Edge Function to dev. Supports paginated adopter catalog, attribute filters, approved shelter inventory, and batched signed cover-photo URLs. Local handler tests passed; hosted gateway rejects unauthenticated calls.
+- [x] Run [authenticated hosted list-pets checks](tests/check_dev_list_pets.py). All checks passed (catalog and attribute filters, draft exclusion, invalid inputs, inventory ownership, pagination, signed listed and owned draft cover-image downloads, and cleanup of both temporary photos and metadata).
+- [ ] Integrate `list-pets` into the Flutter repositories, including cover-photo rendering and pagination.
 - [ ] Connect in-app notifications and add push delivery through an Edge Function.
 - [x] Refresh Adopter B's retained dev identity fixture by rejecting the old attempt and approving a new attempt with both synthetic image files during hosted workflow testing.
 - [ ] Run the end-to-end adopter, shelter representative, and admin flows against dev.

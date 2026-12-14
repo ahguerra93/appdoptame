@@ -26,6 +26,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Usamos la cámara para tomar fotos de los perros del refugio.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Usamos tu fototeca para elegir fotos de los perros del refugio.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

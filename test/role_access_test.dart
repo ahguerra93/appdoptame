@@ -1,0 +1,264 @@
+import 'dart:async';
+
+import 'package:appdoptame/config/routing/router.dart';
+import 'package:appdoptame/features/auth/domain/account_access.dart';
+import 'package:appdoptame/features/auth/domain/auth_account.dart';
+import 'package:appdoptame/features/auth/domain/auth_repository.dart';
+import 'package:appdoptame/features/auth/presentation/login_screen.dart';
+import 'package:appdoptame/features/pets/presentation/home_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+
+import 'support/fake_auth.dart';
+
+const _adopter = AccountAccess(permissions: {});
+const _representative = AccountAccess(
+  permissions: {AccountPermission.manageShelters},
+);
+const _admin = AccountAccess(permissions: {AccountPermission.admin});
+const _both = AccountAccess(
+  permissions: {AccountPermission.manageShelters, AccountPermission.admin},
+);
+const _account = AuthAccount(id: 'qa', email: 'qa@example.test');
+const _otherAccount = AuthAccount(id: 'other', email: 'other@example.test');
+const _shelterSwitch = 'Cambiar a la vista de refugio';
+const _adminSwitch = 'Cambiar a la vista de administración';
+const _notice = 'Datos de ejemplo. Acciones simuladas.';
+
+void main() {
+  for (final (label, access) in [
+    ('adopter', _adopter),
+    ('shelter representative', _representative),
+    ('admin', _admin),
+    ('admin and shelter representative', _both),
+  ]) {
+    testWidgets('$label gets the matching drawer controls and routes', (
+      tester,
+    ) async {
+      final auth = FakeAuthRepository(account: _account)
+        ..checkAccess = (_) async => access;
+      final router = await _openApp(tester, auth);
+      final canManageShelters = access.allows(AccountPermission.manageShelters);
+      final isAdmin = access.allows(AccountPermission.admin);
+      await _openHomeDrawer(tester);
+      expect(
+        find.text(_shelterSwitch),
+        canManageShelters ? findsOneWidget : findsNothing,
+      );
+      expect(find.text(_adminSwitch), isAdmin ? findsOneWidget : findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      for (final (path, allowed, content) in [
+        (
+          AppRoutes.shelterRequests,
+          canManageShelters,
+          'Solicitudes de adopción',
+        ),
+        (
+          '${AppRoutes.shelterDogs}/${AppRoutes.shelterAddDog}',
+          canManageShelters,
+          'Agregar perro',
+        ),
+        (
+          '${AppRoutes.shelterDogs}/ficha/unknown',
+          canManageShelters,
+          'La ficha del perro no está disponible.',
+        ),
+        ('${AppRoutes.adminShelters}/unknown', isAdmin, _notice),
+        (AppRoutes.adminAdoptions, isAdmin, _notice),
+      ]) {
+        router.go(path);
+        await tester.pumpAndSettle();
+        expect(_path(router), allowed ? path : AppRoutes.home);
+        expect(find.text(content), allowed ? findsWidgets : findsNothing);
+      }
+
+      final onboarding = '${AppRoutes.home}/${AppRoutes.shelter}';
+      router.go(onboarding);
+      await tester.pumpAndSettle();
+      expect(_path(router), onboarding);
+      expect(find.text('Registra tu refugio'), findsOneWidget);
+    });
+  }
+
+  testWidgets('initial access stays closed and a failed check can be retried', (
+    tester,
+  ) async {
+    final pending = Completer<AccountAccess>();
+    final auth = FakeAuthRepository(account: _account)
+      ..checkAccess = (_) => pending.future;
+    final router = await _openApp(tester, auth);
+    router.go(AppRoutes.shelterRequests);
+    await tester.pumpAndSettle();
+    expect(_path(router), AppRoutes.home);
+    await _openHomeDrawer(tester);
+    expect(find.text(_shelterSwitch), findsNothing);
+    expect(find.text('Reintentar'), findsNothing);
+
+    pending.completeError(AuthFailure.connection);
+    await tester.pumpAndSettle();
+    expect(find.text('No pudimos comprobar tu acceso.'), findsOneWidget);
+    auth.checkAccess = (_) async => _representative;
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reintentar'), findsNothing);
+    await tester.tap(find.text(_shelterSwitch));
+    await tester.pumpAndSettle();
+    expect(_path(router), AppRoutes.shelterRequests);
+  });
+
+  testWidgets('foreground refresh revokes an open shelter preview', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository(account: _account)
+      ..checkAccess = (_) async => _representative;
+    final router = await _openApp(tester, auth);
+    router.go(AppRoutes.shelterDogs);
+    await tester.pumpAndSettle();
+    unawaited(router.pushNamed<void>(AppRoutes.shelterAddDogName));
+    await tester.pumpAndSettle();
+    expect(find.text('Agregar perro'), findsOneWidget);
+
+    final pending = Completer<AccountAccess>();
+    auth.checkAccess = (_) => pending.future;
+    _resume(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Agregar perro'), findsOneWidget);
+
+    pending.complete(_adopter);
+    await tester.pumpAndSettle();
+    expect(_path(router), AppRoutes.home);
+    expect(find.text('Agregar perro'), findsNothing);
+  });
+
+  testWidgets('foreground refresh expires previous access after 10 seconds', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository(account: _account)
+      ..checkAccess = (_) async => _admin;
+    final router = await _openApp(tester, auth);
+    router.go(AppRoutes.adminShelters);
+    await tester.pumpAndSettle();
+
+    final pending = Completer<AccountAccess>();
+    auth.checkAccess = (_) => pending.future;
+    _resume(tester);
+    await tester.pump(const Duration(seconds: 9));
+    expect(_path(router), AppRoutes.adminShelters);
+
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(_path(router), AppRoutes.home);
+    pending.complete(_admin);
+    await tester.pumpAndSettle();
+    await _openHomeDrawer(tester);
+    expect(find.text(_adminSwitch), findsNothing);
+    expect(find.text('Reintentar'), findsOneWidget);
+  });
+
+  testWidgets(
+    'an earlier account lookup cannot grant access to the next account',
+    (tester) async {
+      final pending = Completer<AccountAccess>();
+      final auth = FakeAuthRepository(account: _account)
+        ..checkAccess = (account) =>
+            account == _account ? pending.future : Future.value(_adopter);
+      final router = await _openApp(tester, auth);
+
+      auth.setAccount(null);
+      await tester.pumpAndSettle();
+      auth.setAccount(_otherAccount);
+      await tester.pumpAndSettle();
+      pending.complete(_both);
+      await tester.pumpAndSettle();
+
+      router.go(AppRoutes.adminAdoptions);
+      await tester.pumpAndSettle();
+      expect(_path(router), AppRoutes.home);
+      await _openHomeDrawer(tester);
+      expect(find.text(_shelterSwitch), findsNothing);
+      expect(find.text(_adminSwitch), findsNothing);
+      expect(find.text('Reintentar'), findsNothing);
+    },
+  );
+
+  testWidgets('a failed sign-out shows feedback and keeps the current route', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository(account: _account)
+      ..signOutFailure = AuthFailure.connection
+      ..checkAccess = (_) async => _admin;
+    final router = await _openApp(tester, auth);
+    router.go(AppRoutes.adminShelters);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Perfil'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Cerrar sesión'));
+    await tester.pumpAndSettle();
+
+    expect(auth.signOutCalls, 1);
+    expect(_path(router), AppRoutes.adminShelters);
+    expect(
+      find.text('No pudimos cerrar sesión. Inténtalo de nuevo.'),
+      findsOne,
+    );
+  });
+
+  for (final (label, path) in [
+    ('adopter view', AppRoutes.home),
+    ('shelter view', AppRoutes.shelterRequests),
+    ('admin view', AppRoutes.adminShelters),
+  ]) {
+    testWidgets('sign-out ends the auth session from the $label', (
+      tester,
+    ) async {
+      final auth = FakeAuthRepository(account: _account)
+        ..checkAccess = (_) async => _both;
+      final router = await _openApp(tester, auth);
+      if (path == AppRoutes.home) {
+        await _openHomeDrawer(tester);
+      } else {
+        router.go(path);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Perfil'));
+        await tester.pumpAndSettle();
+        if (path == AppRoutes.shelterRequests) {
+          expect(find.text(_adminSwitch), findsOneWidget);
+        }
+      }
+
+      await tester.tap(find.text('Cerrar sesión'));
+      await tester.pumpAndSettle();
+      expect(auth.signOutCalls, 1);
+      expect(_path(router), AppRoutes.login);
+      expect(find.byType(LoginScreen), findsOneWidget);
+    });
+  }
+}
+
+Future<GoRouter> _openApp(WidgetTester tester, FakeAuthRepository auth) async {
+  tester.view.physicalSize = const Size(390, 740);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(auth.dispose);
+
+  await tester.pumpWidget(auth.buildApp());
+  await tester.pumpAndSettle();
+  return GoRouter.of(tester.element(find.byType(HomeScreen)));
+}
+
+Future<void> _openHomeDrawer(WidgetTester tester) async {
+  await tester.tap(find.bySemanticsLabel('Perfil'));
+  await tester.pumpAndSettle();
+}
+
+void _resume(WidgetTester tester) {
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+}
+
+String _path(GoRouter router) => router.routeInformationProvider.value.uri.path;

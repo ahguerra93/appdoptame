@@ -1,17 +1,92 @@
-import 'package:appdoptame/app_theme.dart';
+import 'dart:async';
+
 import 'package:appdoptame/config/routing/router.dart';
+import 'package:appdoptame/features/auth/domain/auth_account.dart';
 import 'package:appdoptame/features/pets/presentation/preview_card.dart';
+import 'package:appdoptame/features/shelters/domain/shelter_directory_entry.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/fake_auth.dart';
+
+const _shelters = [
+  ShelterDirectoryEntry(id: '1', name: 'Refugio Andino', city: 'La Paz'),
+  ShelterDirectoryEntry(id: '2', name: 'Refugio del Valle', city: 'Cochabamba'),
+  ShelterDirectoryEntry(id: '3', name: 'Refugio Norte', city: 'El Alto'),
+];
+
 void main() {
-  testWidgets('Perfil switches views and can return to login', (tester) async {
-    final router = AppRouter.createRouter(initialLocation: AppRoutes.home);
-    addTearDown(router.dispose);
-    await tester.pumpWidget(
-      MaterialApp.router(routerConfig: router, theme: AppTheme.light),
+  testWidgets('Refugios shows loading, retry, and empty states locally', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1100));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final firstLoad = Completer<List<ShelterDirectoryEntry>>();
+    var loads = 0;
+    await pumpSignedInApp(
+      tester,
+      initialLocation: AppRoutes.home,
+      directoryRepository: FakeShelterDirectoryRepository(
+        () => ++loads == 1 ? firstLoad.future : Future.value([]),
+      ),
+      settle: false,
     );
+    await tester.pump();
+    expect(find.bySemanticsLabel('Cargando refugios'), findsOneWidget);
+    expect(find.text('Recién llegados'), findsOneWidget);
+
+    firstLoad.completeError(Exception('Connection lost'));
     await tester.pumpAndSettle();
+    expect(find.text('No se pudieron cargar los refugios.'), findsOneWidget);
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+
+    expect(loads, 2);
+    expect(find.text('No hay refugios disponibles.'), findsOneWidget);
+    expect(find.text('Recién llegados'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Refugios ignores an in-flight result from the previous account',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 1100));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final firstLoad = Completer<List<ShelterDirectoryEntry>>();
+      final auth = FakeAuthRepository.signedIn();
+      var loads = 0;
+      await pumpSignedInApp(
+        tester,
+        initialLocation: AppRoutes.home,
+        auth: auth,
+        directoryRepository: FakeShelterDirectoryRepository(
+          () => ++loads == 1 ? firstLoad.future : Future.value([_shelters[1]]),
+        ),
+        settle: false,
+      );
+      await tester.pump();
+      expect(loads, 1);
+
+      auth.setAccount(
+        const AuthAccount(id: 'next', email: 'next@example.test'),
+      );
+      await tester.pumpAndSettle();
+      expect(loads, 2);
+      expect(find.text(_shelters[1].name), findsOneWidget);
+      expect(find.text(_shelters[1].city), findsOneWidget);
+
+      firstLoad.complete([_shelters.first]);
+      await tester.pumpAndSettle();
+      expect(find.text(_shelters.first.name), findsNothing);
+      expect(find.text(_shelters[1].name), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('Perfil switches views and can return to login', (tester) async {
+    final router = await pumpSignedInApp(
+      tester,
+      initialLocation: AppRoutes.home,
+    );
 
     expect(find.text('user'), findsNothing);
     await tester.tap(find.bySemanticsLabel('Perfil'));
@@ -52,22 +127,21 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      final router = AppRouter.createRouter(initialLocation: AppRoutes.home);
-      addTearDown(router.dispose);
-      await tester.pumpWidget(
-        MaterialApp.router(
-          routerConfig: router,
-          theme: AppTheme.light,
-          darkTheme: AppTheme.dark,
-          themeMode: themeMode,
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: const TextScaler.linear(1.6)),
-            child: child!,
-          ),
+      var loads = 0;
+      await pumpSignedInApp(
+        tester,
+        initialLocation: AppRoutes.home,
+        directoryRepository: FakeShelterDirectoryRepository(() async {
+          loads++;
+          return _shelters;
+        }),
+        themeMode: themeMode,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.6)),
+          child: child!,
         ),
       );
-      await tester.pumpAndSettle();
 
       expect(find.text('¡Hola, user!'), findsOneWidget);
       expect(find.bySemanticsLabel('Perfil'), findsOneWidget);
@@ -80,11 +154,14 @@ void main() {
         lessThan(tester.getTopLeft(shelterTile).dx),
       );
       expect(find.text('Esterilización'), findsNothing);
-      expect(find.text('Quiero adoptar'), findsNothing);
+      expect(
+        find.descendant(
+          of: adoptionTile,
+          matching: find.text('Quiero adoptar'),
+        ),
+        findsOneWidget,
+      );
       expect(find.byType(PageView), findsNothing);
-      expect(find.text('Cuidado'), findsOneWidget);
-      expect(find.text('Salud'), findsOneWidget);
-      expect(find.text('Alimentación'), findsOneWidget);
 
       Finder scrollable(String key) => find
           .descendant(
@@ -100,7 +177,7 @@ void main() {
       await Scrollable.ensureVisible(tester.element(shelters), alignment: 0.3);
       await tester.pumpAndSettle();
       final secondShelterCard = find.ancestor(
-        of: find.text('Patitas Unidas'),
+        of: find.text(_shelters[1].name),
         matching: find.byType(PreviewCardSurface),
       );
       final secondCardBounds = tester.getRect(secondShelterCard);
@@ -136,6 +213,7 @@ void main() {
         tester.state<ScrollableState>(arrivals).position.pixels,
         arrivalsOffset,
       );
+      expect(loads, 1);
       expect(tester.takeException(), isNull);
     });
   }

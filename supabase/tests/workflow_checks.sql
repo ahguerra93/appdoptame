@@ -121,6 +121,31 @@ begin
     assert (public.review_shelter(new_shelter, true)).status = 'approved';
 
     perform set_config('request.jwt.claim.sub', shelter_rep_a::text, true);
+    assert (select good_with_people is null from public.pets where id = pet_a);
+    insert into public.pets (shelter_id, name, age_group, sex, size, good_with_people)
+    values (shelter_id, 'QA Sociability Draft', 'adult', 'male', 'medium', false)
+    returning * into current_pet;
+    assert current_pet.good_with_people is false;
+
+    update public.pets set good_with_people = false
+    where id = pet_a returning * into current_pet;
+    assert found and current_pet.good_with_people is false;
+
+    update public.pets set good_with_people = null
+    where id = pet_a returning * into current_pet;
+    assert found and current_pet.good_with_people is null;
+
+    perform set_config('request.jwt.claim.sub', shelter_rep_b::text, true);
+    update public.pets set good_with_people = true where id = pet_a;
+    assert not found, 'Another shelter can edit sociability';
+    begin
+        insert into public.pets (shelter_id, name, age_group, sex, size, good_with_people)
+        values (shelter_id, 'QA Unauthorized Draft', 'adult', 'male', 'medium', true);
+        raise exception 'Sociability draft accepted for another shelter';
+    exception when insufficient_privilege then null;
+    end;
+
+    perform set_config('request.jwt.claim.sub', shelter_rep_a::text, true);
     current_pet := public.set_pet_publication(draft_pet, true);
     assert current_pet.listing_status = 'listed';
     assert (public.set_pet_publication(draft_pet, false)).listing_status = 'archived';

@@ -9,12 +9,13 @@ import 'package:appdoptame/features/pets/presentation/favorite_pets_screen.dart'
 import 'package:appdoptame/features/pets/presentation/id_verification_screen.dart';
 import 'package:appdoptame/features/pets/presentation/pet_detail_screen.dart';
 import 'package:appdoptame/features/pets/presentation/pets_dashboard_screen.dart';
-import 'package:appdoptame/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/fake_auth.dart';
+
 void main() {
-  testWidgets('login demo opens Inicio, then the dashboard and Bimba detail', (
+  testWidgets('login opens Inicio, then the dashboard and Bimba detail', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 740);
@@ -22,7 +23,9 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MyApp());
+    final auth = FakeAuthRepository();
+    addTearDown(auth.dispose);
+    await tester.pumpWidget(auth.buildApp());
     await tester.pumpAndSettle();
 
     final loginButton = find.byKey(const Key('loginButton'));
@@ -293,6 +296,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetViewInsets);
 
+    final auth = FakeAuthRepository();
+    addTearDown(auth.dispose);
+    auth.registerFeatureCubits();
     await tester.pumpWidget(
       MaterialApp(theme: AppTheme.light, home: const LoginScreen()),
     );
@@ -323,12 +329,12 @@ void main() {
     tester,
   ) async {
     _usePhoneSize(tester, const Size(390, 760));
-    final router = AppRouter.createRouter(initialLocation: AppRoutes.pets);
-    addTearDown(router.dispose);
-    await tester.pumpWidget(
-      MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+    final auth = FakeAuthRepository.signedIn();
+    final router = await pumpSignedInApp(
+      tester,
+      initialLocation: AppRoutes.pets,
+      auth: auth,
     );
-    await tester.pumpAndSettle();
 
     final dashboardScroll = tester.state<ScrollableState>(
       find.byType(Scrollable),
@@ -429,7 +435,9 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(find.text('Aún no tienes mascotas favoritas.'), findsOneWidget);
-    router.go(AppRoutes.login);
+    auth.setAccount(null);
+    await tester.pumpAndSettle();
+    auth.setAccount(FakeAuthRepository.testAccount);
     await tester.pumpAndSettle();
     router.go(AppRoutes.favorites);
     await tester.pumpAndSettle();
@@ -442,14 +450,10 @@ void main() {
     tester,
   ) async {
     _usePhoneSize(tester, const Size(390, 740));
-    final router = AppRouter.createRouter(
+    await pumpSignedInApp(
+      tester,
       initialLocation: '${AppRoutes.pets}/${AppRoutes.bimba}',
     );
-    addTearDown(router.dispose);
-    await tester.pumpWidget(
-      MaterialApp.router(theme: AppTheme.light, routerConfig: router),
-    );
-    await tester.pumpAndSettle();
     expect(find.byType(PetDetailScreen), findsOneWidget);
     expect(find.text('Adopta'), findsNothing);
     await tester.tap(find.byTooltip('Volver'));
@@ -465,22 +469,16 @@ void main() {
         _usePhoneSize(tester, const Size(320, 640));
         tester.view.padding = const FakeViewPadding(top: 24, bottom: 20);
         addTearDown(tester.view.resetPadding);
-        final router = AppRouter.createRouter(
+        await pumpSignedInApp(
+          tester,
           initialLocation: '/pets/bimba/adopcion/completar-perfil',
-        );
-        addTearDown(router.dispose);
-        await tester.pumpWidget(
-          MaterialApp.router(
-            theme: theme,
-            builder: (context, child) => MediaQuery.withClampedTextScaling(
-              minScaleFactor: 2,
-              maxScaleFactor: 2,
-              child: child!,
-            ),
-            routerConfig: router,
+          theme: theme,
+          builder: (context, child) => MediaQuery.withClampedTextScaling(
+            minScaleFactor: 2,
+            maxScaleFactor: 2,
+            child: child!,
           ),
         );
-        await tester.pumpAndSettle();
 
         expect(find.byType(CompleteProfileScreen), findsOneWidget);
         final postalCode = find.text('Código postal');
@@ -510,23 +508,17 @@ void main() {
         _usePhoneSize(tester, const Size(320, 640));
         tester.view.padding = const FakeViewPadding(top: 24, bottom: 20);
         addTearDown(tester.view.resetPadding);
-        final router = AppRouter.createRouter(
+        await pumpSignedInApp(
+          tester,
           initialLocation:
               '/pets/bimba/adopcion/completar-perfil/verificar-identidad',
-        );
-        addTearDown(router.dispose);
-        await tester.pumpWidget(
-          MaterialApp.router(
-            theme: theme,
-            builder: (context, child) => MediaQuery.withClampedTextScaling(
-              minScaleFactor: 2,
-              maxScaleFactor: 2,
-              child: child!,
-            ),
-            routerConfig: router,
+          theme: theme,
+          builder: (context, child) => MediaQuery.withClampedTextScaling(
+            minScaleFactor: 2,
+            maxScaleFactor: 2,
+            child: child!,
           ),
         );
-        await tester.pumpAndSettle();
         expect(find.byType(IdVerificationScreen), findsOneWidget);
         expect(find.text('Sube tus documentos').hitTestable(), findsOneWidget);
 
@@ -554,22 +546,16 @@ void main() {
         _usePhoneSize(tester, const Size(320, 640));
         tester.view.padding = const FakeViewPadding(top: 24, bottom: 20);
         addTearDown(tester.view.resetPadding);
-        final router = AppRouter.createRouter(
+        await pumpSignedInApp(
+          tester,
           initialLocation: '/pets/bimba/adopcion',
-        );
-        addTearDown(router.dispose);
-        await tester.pumpWidget(
-          MaterialApp.router(
-            theme: theme,
-            builder: (context, child) => MediaQuery.withClampedTextScaling(
-              minScaleFactor: 2,
-              maxScaleFactor: 2,
-              child: child!,
-            ),
-            routerConfig: router,
+          theme: theme,
+          builder: (context, child) => MediaQuery.withClampedTextScaling(
+            minScaleFactor: 2,
+            maxScaleFactor: 2,
+            child: child!,
           ),
         );
-        await tester.pumpAndSettle();
 
         expect(find.byType(AdoptionOverviewScreen), findsOneWidget);
         final start = find.widgetWithText(FilledButton, 'Comenzar');
@@ -587,22 +573,16 @@ void main() {
         _usePhoneSize(tester, const Size(320, 640));
         tester.view.padding = const FakeViewPadding(top: 24, bottom: 20);
         addTearDown(tester.view.resetPadding);
-        final router = AppRouter.createRouter(
+        await pumpSignedInApp(
+          tester,
           initialLocation: AppRoutes.favorites,
-        );
-        addTearDown(router.dispose);
-        await tester.pumpWidget(
-          MaterialApp.router(
-            theme: theme,
-            builder: (context, child) => MediaQuery.withClampedTextScaling(
-              minScaleFactor: 2,
-              maxScaleFactor: 2,
-              child: child!,
-            ),
-            routerConfig: router,
+          theme: theme,
+          builder: (context, child) => MediaQuery.withClampedTextScaling(
+            minScaleFactor: 2,
+            maxScaleFactor: 2,
+            child: child!,
           ),
         );
-        await tester.pumpAndSettle();
         final yali = find.byKey(const ValueKey('Yali'));
         final croqueta = find.byKey(const ValueKey('Croqueta'));
         expect(tester.getTopLeft(yali).dx, tester.getTopLeft(croqueta).dx);

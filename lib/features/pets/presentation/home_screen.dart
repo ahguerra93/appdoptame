@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show OverflowBoxFit;
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app_colors.dart';
@@ -7,6 +8,9 @@ import '../../../app_text_styles.dart';
 import '../../../common/app_dimens.dart';
 import '../../../common/widgets/blue_section_header.dart';
 import '../../../config/routing/router.dart';
+import '../../../di/di.dart';
+import '../../auth/presentation/cubit/session_cubit.dart';
+import '../../shelters/presentation/cubit/shelter_directory_cubit.dart';
 import 'preview_card.dart';
 import 'preview_pets.dart';
 
@@ -16,16 +20,9 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final accents = theme.extension<AppSemanticColors>()!;
     final background = theme.brightness == Brightness.light
         ? AppColors.favoritesBackground
         : theme.scaffoldBackgroundColor;
-    final previewShelters = [
-      (name: 'Casa Huellitas', location: 'La Paz', icon: Icons.home_rounded, color: scheme.primaryContainer),
-      (name: 'Patitas Unidas', location: 'El Alto', icon: Icons.volunteer_activism_rounded, color: accents.chipGreen),
-      (name: 'Hogar Peludo', location: 'Cochabamba', icon: Icons.cottage_rounded, color: accents.chipGold),
-    ];
 
     return ColoredBox(
       color: background,
@@ -48,24 +45,12 @@ class HomeScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: AppDimens.space16),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppDimens.space16,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // Wrap(
-                          //   spacing: AppDimens.space8,
-                          //   runSpacing: AppDimens.space8,
-                          //   children: [
-                          //     _CategoryChip(label: 'Cuidado', icon: Icons.favorite_rounded, tint: accents.chipOrange),
-                          //     _CategoryChip(label: 'Salud', icon: Icons.add_rounded, tint: scheme.primaryContainer),
-                          //     _CategoryChip(
-                          //       label: 'Alimentación',
-                          //       icon: Icons.restaurant_rounded,
-                          //       tint: accents.chipGold,
-                          //     ),
-                          //   ],
-                          // ),
-                          // const SizedBox(height: AppDimens.space24),
                           IntrinsicHeight(
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -78,7 +63,9 @@ class HomeScreen extends StatelessWidget {
                                     icon: Icons.pets_rounded,
                                     background: Color.fromRGBO(221, 36, 49, 1),
                                     foreground: Colors.white,
-                                    child: Image.asset('assets/images/cocker-spaniel.png'),
+                                    child: Image.asset(
+                                      'assets/images/cocker-spaniel.png',
+                                    ),
                                     onTap: () => context.go(AppRoutes.pets),
                                   ),
                                 ),
@@ -90,7 +77,9 @@ class HomeScreen extends StatelessWidget {
                                     icon: Icons.volunteer_activism_rounded,
                                     background: Theme.of(context).primaryColor,
                                     foreground: Colors.white,
-                                    child: Image.asset('assets/images/dogs.png'),
+                                    child: Image.asset(
+                                      'assets/images/dogs.png',
+                                    ),
                                     onTap: () => context.pushNamed(
                                       AppRoutes.shelterOverviewName,
                                     ),
@@ -121,21 +110,7 @@ class HomeScreen extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: AppDimens.space24),
-                    _HomeCarousel(
-                      title: 'Refugios',
-                      scrollKey: const PageStorageKey('homeShelters'),
-                      cards: [
-                        for (final shelter in previewShelters)
-                          _HomePreviewCard(
-                            title: shelter.name,
-                            subtitle: shelter.location,
-                            artwork: ColoredBox(
-                              color: shelter.color,
-                              child: Center(child: Icon(shelter.icon, size: 64, color: scheme.onSurface)),
-                            ),
-                          ),
-                      ],
-                    ),
+                    const _HomeShelters(),
                   ],
                 ),
               ),
@@ -147,6 +122,83 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
+class _HomeShelters extends StatelessWidget {
+  const _HomeShelters();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocSelector<SessionCubit, SessionState, String?>(
+      selector: (state) => state is SessionSignedIn ? state.account.id : null,
+      builder: (context, accountId) {
+        if (accountId == null) return const SizedBox.shrink();
+
+        return BlocProvider(
+          key: ValueKey(accountId),
+          create: (_) => getIt<ShelterDirectoryCubit>()..load(),
+          child: const _HomeShelterCarousel(),
+        );
+      },
+    );
+  }
+}
+
+class _HomeShelterCarousel extends StatelessWidget {
+  const _HomeShelterCarousel();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<ShelterDirectoryCubit, ShelterDirectoryState>(
+      builder: (context, state) {
+        final scheme = Theme.of(context).colorScheme;
+        return _HomeCarousel(
+          title: 'Refugios',
+          scrollKey: const PageStorageKey('homeShelters'),
+          cards: [
+            if (state case ShelterDirectoryLoaded(:final shelters))
+              for (final shelter in shelters)
+                _HomePreviewCard(
+                  key: ValueKey(shelter.id),
+                  title: shelter.name,
+                  subtitle: shelter.city,
+                  artwork: ColoredBox(
+                    color: scheme.primaryContainer,
+                    child: Center(
+                      child: Icon(
+                        Icons.home_rounded,
+                        size: 64,
+                        color: scheme.onPrimaryContainer,
+                      ),
+                    ),
+                  ),
+                ),
+          ],
+          status: switch (state) {
+            ShelterDirectoryLoading() => const Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: CircularProgressIndicator(
+                semanticsLabel: 'Cargando refugios',
+              ),
+            ),
+            ShelterDirectoryFailure() => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('No se pudieron cargar los refugios.'),
+                TextButton(
+                  onPressed: context.read<ShelterDirectoryCubit>().load,
+                  child: const Text('Reintentar'),
+                ),
+              ],
+            ),
+            ShelterDirectoryLoaded(:final shelters) when shelters.isEmpty =>
+              const Text('No hay refugios disponibles.'),
+            ShelterDirectoryLoaded() => null,
+          },
+        );
+      },
+    );
+  }
+}
+
 class _HomeGreeting extends StatelessWidget {
   const _HomeGreeting();
 
@@ -154,15 +206,24 @@ class _HomeGreeting extends StatelessWidget {
   Widget build(BuildContext context) {
     final greeting = Text(
       '¡Hola, user!',
-      style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+      style: Theme.of(context).textTheme.titleLarge
+          ?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
     );
     final headline = Semantics(
       header: true,
-      child: Text('¡Qué alegría verte!', style: AppTextStyles.greeting.copyWith(color: Colors.white, fontSize: 32)),
+      child: Text(
+        '¡Qué alegría verte!',
+        style: AppTextStyles.greeting.copyWith(
+          color: Colors.white,
+          fontSize: 32,
+        ),
+      ),
     );
     return LayoutBuilder(
       builder: (context, constraints) {
-        final stackHeadline = constraints.maxWidth < 320 || MediaQuery.textScalerOf(context).scale(32) > 40;
+        final stackHeadline =
+            constraints.maxWidth < 320 ||
+            MediaQuery.textScalerOf(context).scale(32) > 40;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -188,7 +249,10 @@ class _HomeGreeting extends StatelessWidget {
                       minimumSize: const Size.square(44),
                     ),
                     onPressed: () => Scaffold.of(context).openEndDrawer(),
-                    icon: const Icon(Icons.person_rounded, semanticLabel: 'Perfil'),
+                    icon: const Icon(
+                      Icons.person_rounded,
+                      semanticLabel: 'Perfil',
+                    ),
                   ),
                 ),
                 Semantics(
@@ -207,42 +271,6 @@ class _HomeGreeting extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-}
-
-class _CategoryChip extends StatelessWidget {
-  const _CategoryChip({required this.label, required this.icon, required this.tint});
-
-  final String label;
-  final IconData icon;
-  final Color tint;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Material(
-      shape: const StadiumBorder(),
-      color: theme.colorScheme.surface,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(6, 6, 10, 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircleAvatar(
-              radius: 14,
-              backgroundColor: tint,
-              foregroundColor: theme.colorScheme.onSurface,
-              child: Icon(icon, size: 17),
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(label, style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -376,11 +404,17 @@ class _HomeTile extends StatelessWidget {
 }
 
 class _HomeCarousel extends StatelessWidget {
-  const _HomeCarousel({required this.title, required this.scrollKey, required this.cards});
+  const _HomeCarousel({
+    required this.title,
+    required this.scrollKey,
+    required this.cards,
+    this.status,
+  });
 
   final String title;
   final Key scrollKey;
   final List<Widget> cards;
+  final Widget? status;
 
   @override
   Widget build(BuildContext context) {
@@ -395,37 +429,54 @@ class _HomeCarousel extends StatelessWidget {
             header: true,
             child: Text(
               title,
-              style: AppTextStyles.greeting.copyWith(fontSize: 26, color: theme.colorScheme.onSurface),
+              style: AppTextStyles.greeting.copyWith(
+                fontSize: 26,
+                color: theme.colorScheme.onSurface,
+              ),
             ),
           ),
         ),
         const SizedBox(height: AppDimens.space8),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final cardWidth = (constraints.maxWidth * 0.53).clamp(0.0, 220.0);
+        if (status case final status?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: status,
+          )
+        else
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cardWidth = (constraints.maxWidth * 0.53).clamp(0.0, 220.0);
 
-            return SingleChildScrollView(
-              key: scrollKey,
-              primary: false,
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-              child: IntrinsicHeight(
-                child: Row(
-                  spacing: AppDimens.space16,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [for (final card in cards) SizedBox(width: cardWidth, child: card)],
+              return SingleChildScrollView(
+                key: scrollKey,
+                primary: false,
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                child: IntrinsicHeight(
+                  child: Row(
+                    spacing: AppDimens.space16,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final card in cards)
+                        SizedBox(width: cardWidth, child: card),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
-        ),
+              );
+            },
+          ),
       ],
     );
   }
 }
 
 class _HomePreviewCard extends StatelessWidget {
-  const _HomePreviewCard({required this.title, required this.subtitle, required this.artwork});
+  const _HomePreviewCard({
+    required this.title,
+    required this.subtitle,
+    required this.artwork,
+    super.key,
+  });
 
   final String title;
   final String subtitle;

@@ -1,26 +1,46 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../app_text_styles.dart';
 import '../../../common/app_dimens.dart';
 import '../../../common/widgets/app_wordmark.dart';
-import '../../../config/routing/router.dart';
+import '../../../di/di.dart';
+import 'cubit/login_cubit.dart';
 
-class LoginScreen extends StatefulWidget {
+class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  Widget build(BuildContext context) => BlocProvider(
+    create: (_) => getIt<LoginCubit>(),
+    child: const _LoginForm(),
+  );
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginForm extends StatefulWidget {
+  const _LoginForm();
+
+  @override
+  State<_LoginForm> createState() => _LoginFormState();
+}
+
+class _LoginFormState extends State<_LoginForm> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _showPassword = false;
 
-  bool get _canContinue => _emailController.text.trim().isNotEmpty && _passwordController.text.isNotEmpty;
+  bool get _canContinue =>
+      _emailController.text.trim().isNotEmpty &&
+      _passwordController.text.isNotEmpty;
+
+  void _submit() {
+    context.read<LoginCubit>().signIn(
+      _emailController.text,
+      _passwordController.text,
+    );
+  }
 
   @override
   void dispose() {
@@ -34,6 +54,8 @@ class _LoginScreenState extends State<LoginScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final compact = MediaQuery.sizeOf(context).height < 740;
+    final login = context.watch<LoginCubit>().state;
+    final submitting = login is LoginSubmitting;
 
     return _BackgroundWrapper(
       child: Scaffold(
@@ -45,7 +67,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Padding(
-                    padding: EdgeInsetsGeometry.symmetric(vertical: AppDimens.space16, horizontal: AppDimens.space16),
+                    padding: EdgeInsetsGeometry.symmetric(
+                      vertical: AppDimens.space16,
+                      horizontal: AppDimens.space16,
+                    ),
                     child: AppWordmark(fontSize: 25),
                   ),
                   Expanded(
@@ -70,7 +95,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               const SizedBox(height: 8),
                               Text(
                                 'Tu próximo gran amigo te espera.',
-                                style: theme.textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+                                style: theme.textTheme.bodyLarge?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
                               const SizedBox(height: 28),
                               _FieldLabel(label: 'Correo electrónico'),
@@ -78,6 +105,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               TextField(
                                 key: const Key('emailField'),
                                 controller: _emailController,
+                                enabled: !submitting,
                                 onChanged: (_) => setState(() {}),
                                 keyboardType: TextInputType.emailAddress,
                                 textInputAction: TextInputAction.next,
@@ -93,21 +121,31 @@ class _LoginScreenState extends State<LoginScreen> {
                               TextField(
                                 key: const Key('passwordField'),
                                 controller: _passwordController,
+                                enabled: !submitting,
                                 onChanged: (_) => setState(() {}),
                                 obscureText: !_showPassword,
                                 textInputAction: TextInputAction.done,
+                                onSubmitted: (_) {
+                                  if (_canContinue && !submitting) _submit();
+                                },
                                 autofillHints: const [AutofillHints.password],
                                 decoration: InputDecoration(
                                   hintText: 'Ingresa tu contraseña',
-                                  prefixIcon: const Icon(Icons.lock_outline_rounded),
+                                  prefixIcon: const Icon(
+                                    Icons.lock_outline_rounded,
+                                  ),
                                   suffixIcon: IconButton(
                                     key: const Key('passwordVisibilityButton'),
-                                    tooltip: _showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña',
+                                    tooltip: _showPassword
+                                        ? 'Ocultar contraseña'
+                                        : 'Mostrar contraseña',
                                     onPressed: () => setState(() {
                                       _showPassword = !_showPassword;
                                     }),
                                     icon: Icon(
-                                      _showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                                      _showPassword
+                                          ? Icons.visibility_off_outlined
+                                          : Icons.visibility_outlined,
                                     ),
                                   ),
                                 ),
@@ -120,7 +158,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                 children: [
                                   Text(
                                     'Mín. 8 caracteres',
-                                    style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
                                   ),
                                   Text(
                                     '¿Olvidaste tu contraseña?',
@@ -133,31 +173,67 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ],
                               ),
                               const SizedBox(height: 32),
+                              if (login case LoginFailed(:final message)) ...[
+                                Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    message,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: scheme.error,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                              ],
                               FilledButton(
                                 key: const Key('loginButton'),
-                                onPressed: _canContinue ? () => context.go(AppRoutes.home) : null,
-                                child: const Text('Iniciar sesión'),
+                                onPressed: _canContinue && !submitting
+                                    ? _submit
+                                    : null,
+                                child: Text(
+                                  submitting
+                                      ? 'Iniciando sesión…'
+                                      : 'Iniciar sesión',
+                                ),
                               ),
                               const SizedBox(height: 34),
                               Row(
                                 children: [
-                                  Expanded(child: Divider(color: scheme.outline)),
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                                    child: Text('o continúa con', style: theme.textTheme.bodyLarge),
+                                  Expanded(
+                                    child: Divider(color: scheme.outline),
                                   ),
-                                  Expanded(child: Divider(color: scheme.outline)),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
+                                    child: Text(
+                                      'o continúa con',
+                                      style: theme.textTheme.bodyLarge,
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Divider(color: scheme.outline),
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: 22),
                               const Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  _SocialBadge(label: 'G', color: Color(0xFF4285F4)),
+                                  _SocialBadge(
+                                    label: 'G',
+                                    color: Color(0xFF4285F4),
+                                  ),
                                   SizedBox(width: 16),
-                                  _SocialBadge(icon: Icons.facebook, color: Color(0xFF1877F2)),
+                                  _SocialBadge(
+                                    icon: Icons.facebook,
+                                    color: Color(0xFF1877F2),
+                                  ),
                                   SizedBox(width: 16),
-                                  _SocialBadge(icon: Icons.apple, color: Colors.black),
+                                  _SocialBadge(
+                                    icon: Icons.apple,
+                                    color: Colors.black,
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: 28),
@@ -165,7 +241,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                 alignment: WrapAlignment.center,
                                 spacing: 5,
                                 children: [
-                                  Text('¿Todavía no tienes cuenta?', style: theme.textTheme.bodyLarge),
+                                  Text(
+                                    '¿Todavía no tienes cuenta?',
+                                    style: theme.textTheme.bodyLarge,
+                                  ),
                                   Text(
                                     'Regístrate aquí',
                                     style: theme.textTheme.bodyLarge?.copyWith(
@@ -225,7 +304,10 @@ class _BackgroundWrapper extends StatelessWidget {
           bottom: -pawSize * (0.5),
           width: pawSize,
           height: pawSize,
-          child: Transform.rotate(angle: math.pi / 8.0, child: Image.asset('assets/images/cocker-spaniel.png')),
+          child: Transform.rotate(
+            angle: math.pi / 8.0,
+            child: Image.asset('assets/images/cocker-spaniel.png'),
+          ),
         ),
         child,
       ],
@@ -241,12 +323,17 @@ class _FieldLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(left: 4),
-    child: Text(label, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+    child: Text(
+      label,
+      style: Theme.of(context).textTheme.titleMedium
+          ?.copyWith(fontWeight: FontWeight.w700),
+    ),
   );
 }
 
 class _SocialBadge extends StatelessWidget {
-  const _SocialBadge({this.label, this.icon, required this.color}) : assert(label != null || icon != null);
+  const _SocialBadge({this.label, this.icon, required this.color})
+    : assert(label != null || icon != null);
 
   final String? label;
   final IconData? icon;
@@ -268,7 +355,11 @@ class _SocialBadge extends StatelessWidget {
           ? Icon(icon, color: color, size: 28)
           : Text(
               label!,
-              style: TextStyle(color: color, fontSize: 25, fontWeight: FontWeight.w800),
+              style: TextStyle(
+                color: color,
+                fontSize: 25,
+                fontWeight: FontWeight.w800,
+              ),
             ),
     );
   }

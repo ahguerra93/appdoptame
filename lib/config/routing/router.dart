@@ -1,10 +1,14 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/admin/presentation/admin_requests.dart';
 import '../../features/admin/presentation/admin_review_screens.dart';
 import '../../features/admin/presentation/admin_tab_shell.dart';
+import '../../features/auth/domain/account_access.dart';
+import '../../features/auth/presentation/cubit/session_cubit.dart';
 import '../../features/auth/presentation/login_screen.dart';
+import '../../features/auth/presentation/session_screen.dart';
 import '../../features/pets/presentation/adoption_overview_screen.dart';
 import '../../features/pets/presentation/complete_profile_screen.dart';
 import '../../features/pets/presentation/favorite_pets_screen.dart';
@@ -16,12 +20,17 @@ import '../../features/pets/presentation/pets_dashboard_screen.dart';
 import '../../features/pets/presentation/pets_tab_shell.dart';
 import '../../features/shelters/presentation/shelter_add_dog_screen.dart';
 import '../../features/shelters/presentation/shelter_adoption_detail_screen.dart';
-import '../../features/shelters/presentation/shelter_adoption_session.dart';
-import '../../features/shelters/presentation/shelter_management_screens.dart';
-import '../../features/shelters/presentation/shelter_onboarding_screens.dart';
+import '../../features/shelters/presentation/shelter_approval_screen.dart';
+import '../../features/shelters/presentation/shelter_data_screen.dart';
+import '../../features/shelters/presentation/shelter_dog_detail_screen.dart';
+import '../../features/shelters/presentation/shelter_dogs_screen.dart';
+import '../../features/shelters/presentation/shelter_edit_dog_screen.dart';
+import '../../features/shelters/presentation/shelter_overview_screen.dart';
+import '../../features/shelters/presentation/shelter_requests_screen.dart';
 import '../../features/shelters/presentation/shelter_tab_shell.dart';
 
 abstract final class AppRoutes {
+  static const session = '/sesion';
   static const login = '/login';
   static const home = '/inicio';
   static const pets = '/pets';
@@ -48,12 +57,18 @@ abstract final class AppRoutes {
   static const shelterDogs = '/refugio/perros';
   static const shelterAddDog = 'nuevo';
   static const shelterAddDogName = 'shelter-add-dog';
+  static const shelterPetId = 'petId';
+  static const shelterDogDetail = 'ficha/:$shelterPetId';
+  static const shelterDogDetailName = 'shelter-dog-detail';
+  static const shelterEditDog = 'editar';
+  static const shelterEditDogName = 'shelter-edit-dog';
   static const shelterAdoptionId = 'adoptionId';
   static const shelterAdoptionDetail = ':$shelterAdoptionId';
   static const shelterRequestDetailName = 'shelter-request-detail';
   static const shelterInProgressDetailName = 'shelter-in-progress-detail';
-  static const adminShelters = '/administracion/refugios';
-  static const adminAdoptions = '/administracion/adopciones';
+  static const _admin = 'administracion';
+  static const adminShelters = '/$_admin/refugios';
+  static const adminAdoptions = '/$_admin/adopciones';
   static const adminRequestId = 'requestId';
   static const adminRequestDetail = ':$adminRequestId';
   static const adminShelterDetailName = 'admin-shelter-detail';
@@ -61,21 +76,24 @@ abstract final class AppRoutes {
 }
 
 abstract final class AppRouter {
-  static final GoRouter router = createRouter();
-
-  static GoRouter createRouter({String initialLocation = AppRoutes.login}) {
+  static GoRouter createRouter({
+    required ValueListenable<SessionState> sessionState,
+    String initialLocation = AppRoutes.login,
+  }) {
     final rootNavigatorKey = GlobalKey<NavigatorState>();
     return GoRouter(
       navigatorKey: rootNavigatorKey,
       initialLocation: initialLocation,
+      refreshListenable: sessionState,
+      redirect: (_, state) => _sessionRedirect(sessionState.value, state.uri),
       routes: <RouteBase>[
         GoRoute(
-          path: AppRoutes.login,
-          builder: (BuildContext context, GoRouterState state) =>
-              const LoginScreen(),
+          path: AppRoutes.session,
+          builder: (_, _) => const SessionScreen(),
         ),
+        GoRoute(path: AppRoutes.login, builder: (_, _) => const LoginScreen()),
         StatefulShellRoute.indexedStack(
-          builder: (context, state, navigationShell) => navigationShell,
+          builder: (_, _, navigationShell) => navigationShell,
           branches: [
             _adopterMode(rootNavigatorKey),
             _shelterMode(rootNavigatorKey),
@@ -86,13 +104,32 @@ abstract final class AppRouter {
     );
   }
 
+  static String? _sessionRedirect(SessionState session, Uri uri) {
+    final path = uri.path;
+    final mode = uri.pathSegments.firstOrNull?.toLowerCase();
+    return switch (session) {
+      SessionRestoring() || SessionUnavailable() =>
+        path == AppRoutes.session ? null : AppRoutes.session,
+      SessionSignedOut() => path == AppRoutes.login ? null : AppRoutes.login,
+      SessionSignedIn(:final access) =>
+        path == AppRoutes.login ||
+                path == AppRoutes.session ||
+                (mode == AppRoutes.shelter &&
+                    access?.allows(AccountPermission.manageShelters) != true) ||
+                (mode == AppRoutes._admin &&
+                    access?.allows(AccountPermission.admin) != true)
+            ? AppRoutes.home
+            : null,
+    };
+  }
+
   static StatefulShellBranch _adopterMode(
     GlobalKey<NavigatorState> rootNavigatorKey,
   ) {
     return StatefulShellBranch(
       routes: [
         StatefulShellRoute.indexedStack(
-          builder: (context, state, navigationShell) =>
+          builder: (_, _, navigationShell) =>
               PetsTabShell(navigationShell: navigationShell),
           branches: [
             StatefulShellBranch(
@@ -228,7 +265,7 @@ abstract final class AppRouter {
   ) => StatefulShellBranch(
     routes: [
       StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) =>
+        builder: (_, _, navigationShell) =>
             ShelterTabShell(navigationShell: navigationShell),
         branches: [
           StatefulShellBranch(
@@ -237,10 +274,7 @@ abstract final class AppRouter {
                 path: AppRoutes.shelterRequests,
                 builder: (context, state) => const ShelterRequestsScreen(),
                 routes: [
-                  _adoptionDetailRoute(
-                    AppRoutes.shelterRequestDetailName,
-                    ShelterAdoptionStatus.pending,
-                  ),
+                  _adoptionDetailRoute(AppRoutes.shelterRequestDetailName),
                 ],
               ),
             ],
@@ -249,11 +283,7 @@ abstract final class AppRouter {
             routes: [
               GoRoute(
                 path: AppRoutes.shelterDogs,
-                builder: (context, state) => ShelterDogsScreen(
-                  initiallyInProgress:
-                      state.topRoute?.name ==
-                      AppRoutes.shelterInProgressDetailName,
-                ),
+                builder: (_, _) => const ShelterDogsPage(),
                 routes: [
                   GoRoute(
                     parentNavigatorKey: rootNavigatorKey,
@@ -261,10 +291,33 @@ abstract final class AppRouter {
                     name: AppRoutes.shelterAddDogName,
                     builder: (context, state) => const ShelterAddDogScreen(),
                   ),
-                  _adoptionDetailRoute(
-                    AppRoutes.shelterInProgressDetailName,
-                    ShelterAdoptionStatus.inProgress,
+                  GoRoute(
+                    parentNavigatorKey: rootNavigatorKey,
+                    path: AppRoutes.shelterDogDetail,
+                    name: AppRoutes.shelterDogDetailName,
+                    builder: (context, state) => ShelterDogDetailScreen(
+                      key: switch (state.extra) {
+                        final UniqueKey key => key,
+                        _ => null,
+                      },
+                      petId: state.pathParameters[AppRoutes.shelterPetId]!,
+                      preview: switch (state.extra) {
+                        final ShelterDogDetailPreview preview => preview,
+                        _ => null,
+                      },
+                    ),
+                    routes: [
+                      GoRoute(
+                        parentNavigatorKey: rootNavigatorKey,
+                        path: AppRoutes.shelterEditDog,
+                        name: AppRoutes.shelterEditDogName,
+                        builder: (_, state) => ShelterEditDogScreen(
+                          petId: state.pathParameters[AppRoutes.shelterPetId]!,
+                        ),
+                      ),
+                    ],
                   ),
+                  _adoptionDetailRoute(AppRoutes.shelterInProgressDetailName),
                 ],
               ),
             ],
@@ -274,22 +327,18 @@ abstract final class AppRouter {
     ],
   );
 
-  static GoRoute _adoptionDetailRoute(
-    String name,
-    ShelterAdoptionStatus expectedStatus,
-  ) => GoRoute(
+  static GoRoute _adoptionDetailRoute(String name) => GoRoute(
     path: AppRoutes.shelterAdoptionDetail,
     name: name,
     builder: (context, state) => ShelterAdoptionDetailScreen(
       adoptionId: state.pathParameters[AppRoutes.shelterAdoptionId]!,
-      expectedStatus: expectedStatus,
     ),
   );
 
   static StatefulShellBranch _adminMode() => StatefulShellBranch(
     routes: [
       StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) =>
+        builder: (_, _, navigationShell) =>
             AdminTabShell(navigationShell: navigationShell),
         branches: [
           _adminRequestsBranch(

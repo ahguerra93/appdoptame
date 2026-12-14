@@ -1,8 +1,11 @@
 import 'package:appdoptame/app_theme.dart';
 import 'package:appdoptame/config/routing/router.dart';
+import 'package:appdoptame/features/pets/domain/pet_attributes.dart';
 import 'package:appdoptame/features/pets/presentation/pet_filters_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fake_auth.dart';
 
 void main() {
   testWidgets('applying filters remembers choices without changing the pets', (
@@ -67,6 +70,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<FilterChip>(medium).selected, isFalse);
 
+    final additionalData = find.text('Datos adicionales');
+    final otherPets = find.widgetWithText(
+      FilterChip,
+      'Sociable con otras mascotas',
+    );
+    final people = find.widgetWithText(FilterChip, 'Sociable con personas');
+    await tester.scrollUntilVisible(additionalData, 100, scrollable: form);
+    await _reveal(tester, additionalData);
+    expect(
+      tester.getTopLeft(additionalData).dy,
+      greaterThan(tester.getBottomLeft(high).dy),
+    );
+    await _reveal(tester, otherPets);
+    await tester.tap(otherPets);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilterChip>(otherPets).selected, isTrue);
+    expect(tester.widget<FilterChip>(people).selected, isFalse);
+    await _reveal(tester, people);
+    await tester.tap(people);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilterChip>(otherPets).selected, isTrue);
+    expect(tester.widget<FilterChip>(people).selected, isTrue);
+    expect(find.text('Personalidad:'), findsNothing);
+
     await _reveal(tester, apply);
     await tester.tap(apply);
     await tester.pumpAndSettle();
@@ -78,6 +105,11 @@ void main() {
     await tester.scrollUntilVisible(senior, 160, scrollable: form);
     expect(tester.widget<FilterChip>(senior).selected, isTrue);
     await tester.tap(senior);
+    await tester.scrollUntilVisible(otherPets, 160, scrollable: form);
+    expect(tester.widget<FilterChip>(otherPets).selected, isTrue);
+    expect(tester.widget<FilterChip>(people).selected, isTrue);
+    await _reveal(tester, otherPets);
+    await tester.tap(otherPets);
     expect(back.hitTestable(), findsOneWidget);
     await tester.tap(back);
     await tester.pumpAndSettle();
@@ -96,6 +128,9 @@ void main() {
     expect(_sexSelection(tester), {PetSex.female});
     await tester.scrollUntilVisible(senior, 160, scrollable: form);
     expect(tester.widget<FilterChip>(senior).selected, isTrue);
+    await tester.scrollUntilVisible(otherPets, 160, scrollable: form);
+    expect(tester.widget<FilterChip>(otherPets).selected, isTrue);
+    expect(tester.widget<FilterChip>(people).selected, isTrue);
     expect(tester.takeException(), isNull);
   });
 
@@ -120,8 +155,10 @@ void main() {
       for (final label in [
         'Casa y departamento',
         'Ambos',
-        'Convivencia con otras mascotas',
         'Vacunas al día',
+        'Datos adicionales',
+        'Sociable con otras mascotas',
+        'Sociable con personas',
         'Explorar huellitas',
       ]) {
         final option = find.text(label);
@@ -160,18 +197,14 @@ Future<void> _pumpDashboard(
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPadding);
 
-  final router = AppRouter.createRouter(initialLocation: initialLocation);
-  addTearDown(router.dispose);
-  await tester.pumpWidget(
-    MaterialApp.router(
-      theme: theme ?? AppTheme.light,
-      builder: (context, child) => MediaQuery.withClampedTextScaling(
-        minScaleFactor: textScale,
-        maxScaleFactor: textScale,
-        child: child!,
-      ),
-      routerConfig: router,
+  await pumpSignedInApp(
+    tester,
+    initialLocation: initialLocation,
+    theme: theme ?? AppTheme.light,
+    builder: (context, child) => MediaQuery.withClampedTextScaling(
+      minScaleFactor: textScale,
+      maxScaleFactor: textScale,
+      child: child!,
     ),
   );
-  await tester.pumpAndSettle();
 }

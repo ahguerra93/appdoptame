@@ -172,22 +172,22 @@ class AdminRequestDetailScreen extends StatelessWidget {
   final AdminRequestCategory category;
   final String requestId;
 
+  void _approve(BuildContext context) {
+    final messenger = ScaffoldMessenger.of(context);
+    context.pop();
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('Aprobación de demostración')),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final request = category.requests
         .where((request) => request.id == requestId)
         .firstOrNull;
     final textTheme = Theme.of(context).textTheme;
-
-    void approve() {
-      final messenger = ScaffoldMessenger.of(context);
-      context.pop();
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Aprobación de demostración')),
-        );
-    }
 
     return Scaffold(
       appBar: AppBar(
@@ -242,7 +242,7 @@ class AdminRequestDetailScreen extends StatelessWidget {
                         ),
                       ),
                     FilledButton(
-                      onPressed: approve,
+                      onPressed: () => _approve(context),
                       child: const Text('Aprobar'),
                     ),
                   ],

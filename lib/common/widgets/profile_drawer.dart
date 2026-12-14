@@ -4,27 +4,29 @@ import '../app_dimens.dart';
 
 class ProfileDrawer extends StatelessWidget {
   const ProfileDrawer({
-    required this.switchLabel,
-    required this.switchIcon,
-    required this.onSwitchMode,
+    this.switchLabel,
+    this.switchIcon,
+    this.onSwitchMode,
     required this.onLogout,
     this.onOpenAdmin,
+    this.onRetryAccess,
     super.key,
   });
 
-  final String switchLabel;
-  final IconData switchIcon;
-  final VoidCallback onSwitchMode;
+  final String? switchLabel;
+  final IconData? switchIcon;
+  final VoidCallback? onSwitchMode;
   final VoidCallback onLogout;
   final VoidCallback? onOpenAdmin;
+  final VoidCallback? onRetryAccess;
+
+  void _closeThen(BuildContext context, VoidCallback action) {
+    Scaffold.of(context).closeEndDrawer();
+    action();
+  }
 
   @override
   Widget build(BuildContext context) {
-    void closeThen(VoidCallback action) {
-      Scaffold.of(context).closeEndDrawer();
-      action();
-    }
-
     return Drawer(
       semanticLabel: 'Perfil',
       child: SafeArea(
@@ -33,22 +35,34 @@ class ProfileDrawer extends StatelessWidget {
           children: [
             Text('user', style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: AppDimens.space16),
-            OutlinedButton.icon(
-              onPressed: () => closeThen(onSwitchMode),
-              icon: Icon(switchIcon),
-              label: Text(switchLabel, textAlign: TextAlign.center),
-            ),
+            if ((switchLabel, switchIcon, onSwitchMode) case (
+              final label?,
+              final icon?,
+              final switchMode?,
+            ))
+              OutlinedButton.icon(
+                onPressed: () => _closeThen(context, switchMode),
+                icon: Icon(icon),
+                label: Text(label, textAlign: TextAlign.center),
+              ),
             if (onOpenAdmin case final openAdmin?)
               OutlinedButton.icon(
-                onPressed: () => closeThen(openAdmin),
+                onPressed: () => _closeThen(context, openAdmin),
                 icon: const Icon(Icons.admin_panel_settings_rounded),
                 label: const Text(
                   'Cambiar a la vista de administración',
                   textAlign: TextAlign.center,
                 ),
               ),
+            if (onRetryAccess case final retryAccess?) ...[
+              const Text('No pudimos comprobar tu acceso.'),
+              TextButton(
+                onPressed: retryAccess,
+                child: const Text('Reintentar'),
+              ),
+            ],
             TextButton(
-              onPressed: () => closeThen(onLogout),
+              onPressed: () => _closeThen(context, onLogout),
               child: const Text('Cerrar sesión'),
             ),
           ],

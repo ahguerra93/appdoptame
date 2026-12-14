@@ -1,10 +1,12 @@
-import 'package:appdoptame/app_theme.dart';
 import 'package:appdoptame/common/widgets/app_tab_bar.dart';
 import 'package:appdoptame/common/widgets/blue_section_header.dart';
 import 'package:appdoptame/config/routing/router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fake_auth.dart';
+
 import 'package:go_router/go_router.dart';
 
 void main() {
@@ -182,22 +184,16 @@ Future<GoRouter> _open(
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPadding);
-  final router = AppRouter.createRouter(initialLocation: location);
-  addTearDown(router.dispose);
-  await tester.pumpWidget(
-    MaterialApp.router(
-      routerConfig: router,
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      themeMode: themeMode,
-      builder: (context, child) => MediaQuery.withClampedTextScaling(
-        minScaleFactor: textScale,
-        maxScaleFactor: textScale,
-        child: child!,
-      ),
+  final router = await pumpSignedInApp(
+    tester,
+    initialLocation: location,
+    themeMode: themeMode,
+    builder: (context, child) => MediaQuery.withClampedTextScaling(
+      minScaleFactor: textScale,
+      maxScaleFactor: textScale,
+      child: child!,
     ),
   );
-  await tester.pumpAndSettle();
   return router;
 }
 

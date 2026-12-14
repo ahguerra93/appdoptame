@@ -1,12 +1,82 @@
-import 'package:appdoptame/app_theme.dart';
+import 'dart:async';
+
 import 'package:appdoptame/common/widgets/app_tab_bar.dart';
 import 'package:appdoptame/common/widgets/blue_section_header.dart';
 import 'package:appdoptame/config/routing/router.dart';
-import 'package:appdoptame/features/shelters/presentation/shelter_management_screens.dart';
+import 'package:appdoptame/features/auth/domain/auth_account.dart';
+import 'package:appdoptame/features/shelters/domain/shelter_adoption.dart';
+import 'package:appdoptame/features/shelters/domain/shelter_adoption_repository.dart';
+import 'package:appdoptame/features/shelters/domain/shelter_inventory.dart';
+import 'package:appdoptame/features/shelters/presentation/shelter_dogs_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fake_auth.dart';
+import 'support/fake_shelter_adoptions.dart';
+
 import 'package:go_router/go_router.dart';
+
+const _inventory = ShelterInventory(
+  shelterName: 'Refugio de prueba',
+  pets: [
+    ShelterInventoryPet(
+      id: 'Yali',
+      name: 'Yali',
+      ageGroup: ShelterPetAgeGroup.adult,
+      status: ShelterPetListingStatus.listed,
+    ),
+    ShelterInventoryPet(
+      id: 'Croqueta',
+      name: 'Croqueta',
+      ageGroup: ShelterPetAgeGroup.adult,
+      status: ShelterPetListingStatus.draft,
+    ),
+    ShelterInventoryPet(
+      id: 'Luna',
+      name: 'Luna',
+      ageGroup: ShelterPetAgeGroup.adult,
+      status: ShelterPetListingStatus.listed,
+    ),
+    ShelterInventoryPet(
+      id: 'Coco',
+      name: 'Coco',
+      ageGroup: ShelterPetAgeGroup.adult,
+      status: ShelterPetListingStatus.listed,
+    ),
+  ],
+);
+
+final _adoptions = [
+  const ShelterAdoption(
+    id: 'Yali-request',
+    petName: 'Yali',
+    applicantName: 'Lucía Méndez',
+    applicantPhone: '+591 000 00001',
+    applicantCity: 'La Paz',
+    status: ShelterAdoptionStatus.pending,
+  ),
+  const ShelterAdoption(
+    id: 'Croqueta-request',
+    petName: 'Croqueta',
+    applicantName: 'Diego Ramos',
+    status: ShelterAdoptionStatus.pending,
+  ),
+  const ShelterAdoption(
+    id: 'Luna-request',
+    petName: 'Luna',
+    applicantName: 'Ana Flores',
+    status: ShelterAdoptionStatus.pending,
+  ),
+  ShelterAdoption(
+    id: 'Coco-request',
+    petName: 'Coco',
+    applicantName: 'Martín Vargas',
+    applicantPhone: '+591 000 00004',
+    status: ShelterAdoptionStatus.inProgress,
+    reviewDueAt: DateTime(2026, 12, 27, 12),
+  ),
+];
 
 void main() {
   setUpAll(() async {
@@ -18,91 +88,98 @@ void main() {
     )..addFont(rootBundle.load('assets/fonts/Nunito-Regular.ttf'))).load();
   });
 
-  testWidgets('Requests update the shelter inventory and active adoptions', (
-    tester,
-  ) async {
-    final router = await _open(tester, AppRoutes.shelterRequests);
-    expect(find.text('Solicitante: Lucía Méndez'), findsOneWidget);
-    expect(find.text('Aprobar'), findsNothing);
-    expect(find.text('Rechazar'), findsNothing);
-    await _tap(tester, find.text('En proceso'));
-    expect(_requestFor('Yali'), findsOneWidget);
-    expect(_requestFor('Coco'), findsNothing);
-    await _tap(tester, find.text('Todos'));
-
-    await _tap(tester, _requestFor('Yali'));
-    expect(find.text('Lucía Méndez'), findsOneWidget);
-    expect(find.text('+591 000 00001'), findsOneWidget);
-    expect(find.text('La Paz'), findsOneWidget);
-    expect(find.text('Pendiente'), findsOneWidget);
-    expect(find.text('Finalizar adopción'), findsNothing);
-    await _tap(tester, find.byType(BackButton));
-    expect(_requestFor('Yali'), findsOneWidget);
-    await _takeAction(tester, 'Yali', 'Aprobar');
-    await _takeAction(tester, 'Croqueta', 'Rechazar');
-    await _takeAction(tester, 'Luna', 'Rechazar');
-    expect(find.text('No hay solicitudes pendientes.'), findsOneWidget);
-
-    await _tap(tester, find.bySemanticsLabel('Perros'));
-    expect(
-      router.routeInformationProvider.value.uri.path,
-      AppRoutes.shelterDogs,
-    );
-    for (final name in ['Yali', 'Croqueta', 'Luna', 'Coco']) {
-      expect(find.text(name), findsOneWidget);
-    }
-    expect(_requestFor('Coco'), findsNothing);
-    await _tap(tester, find.text('En proceso'));
-    expect(find.text('Solicitante: Lucía Méndez'), findsOneWidget);
-    expect(find.text('Solicitante: Martín Vargas'), findsOneWidget);
-    expect(find.text('Croqueta'), findsNothing);
-
-    await _takeAction(tester, 'Yali', 'Finalizar adopción');
-    await _tap(tester, _requestFor('Coco'));
-    expect(find.text('Martín Vargas'), findsOneWidget);
-    expect(find.text('+591 000 00004'), findsOneWidget);
-    expect(find.text('Aprobar'), findsNothing);
-    expect(find.text('Rechazar'), findsNothing);
-    await _tap(tester, find.text('Finalizar adopción'));
-    expect(find.text('No hay adopciones en proceso.'), findsOneWidget);
-    await _tap(tester, find.text('Todos'));
-    expect(find.text('Yali'), findsNothing);
-    expect(find.text('Coco'), findsNothing);
-    expect(find.text('Croqueta'), findsOneWidget);
-    expect(find.text('Luna'), findsOneWidget);
-  });
-
   testWidgets(
-    'Inventory can be emptied and logout resets the shelter session',
+    'Live requests show the correct queues and persist adoption decisions',
     (tester) async {
       final router = await _open(tester, AppRoutes.shelterRequests);
-      for (final name in ['Yali', 'Croqueta', 'Luna']) {
-        await _takeAction(tester, name, 'Aprobar');
-      }
-      await _tap(tester, find.bySemanticsLabel('Perros'));
+      expect(find.text('Solicitante: Lucía Méndez'), findsOneWidget);
+      expect(find.bySemanticsLabel('Ver solicitud de Yali'), findsOneWidget);
+      expect(find.text('Aprobar'), findsNothing);
+      expect(find.text('Rechazar'), findsNothing);
       await _tap(tester, find.text('En proceso'));
-      for (final name in ['Yali', 'Croqueta', 'Luna', 'Coco']) {
-        await _takeAction(tester, name, 'Finalizar adopción');
-      }
+      expect(_requestFor('Yali'), findsNothing);
+      expect(_requestFor('Coco'), findsOneWidget);
+      expect(find.text('Estado: En proceso'), findsOneWidget);
       await _tap(tester, find.text('Todos'));
-      expect(find.text('No hay perros en el refugio.'), findsOneWidget);
 
-      await _tap(tester, find.byTooltip('Perfil'));
-      await _tap(tester, find.text('Cerrar sesión'));
-      expect(router.routeInformationProvider.value.uri.path, AppRoutes.login);
-      expect(router.canPop(), isFalse);
+      await _tap(tester, _requestFor('Yali'));
+      expect(find.text('Lucía Méndez'), findsOneWidget);
+      expect(find.text('+591 000 00001'), findsOneWidget);
+      expect(find.text('La Paz'), findsOneWidget);
+      expect(find.text('Pendiente'), findsOneWidget);
+      expect(find.text('Finalizar adopción'), findsNothing);
+      await _tap(tester, find.byType(BackButton));
+      expect(_requestFor('Yali'), findsOneWidget);
+      await _takeAction(tester, 'Yali', 'Aprobar');
+      await _takeAction(tester, 'Croqueta', 'Rechazar');
+      await _takeAction(tester, 'Luna', 'Rechazar');
+      expect(_requestFor('Yali'), findsOneWidget);
+      expect(_requestFor('Croqueta'), findsNothing);
+      expect(_requestFor('Luna'), findsNothing);
 
-      router.go(AppRoutes.shelterDogs);
-      await tester.pumpAndSettle();
+      await _tap(tester, find.bySemanticsLabel('Perros'));
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        AppRoutes.shelterDogs,
+      );
+      for (final name in ['Yali', 'Croqueta', 'Luna', 'Coco']) {
+        expect(find.text(name), findsOneWidget);
+      }
+      expect(_requestFor('Coco'), findsNothing);
+      await _tap(tester, find.text('En proceso'));
+      expect(find.text('Solicitante: Lucía Méndez'), findsOneWidget);
+      expect(find.text('Solicitante: Martín Vargas'), findsOneWidget);
+      expect(find.text('Croqueta'), findsNothing);
+
+      await _takeAction(tester, 'Yali', 'Finalizar adopción');
+      await _tap(tester, _requestFor('Coco'));
+      expect(find.text('Martín Vargas'), findsOneWidget);
+      expect(find.text('+591 000 00004'), findsOneWidget);
+      expect(find.text('Fecha límite de revisión: 27/12/2026'), findsOneWidget);
+      expect(find.text('Aprobar'), findsNothing);
+      expect(find.text('Rechazar'), findsNothing);
+      await _tap(tester, find.text('Finalizar adopción'));
+      expect(find.text('No hay adopciones en proceso.'), findsOneWidget);
+      await _tap(tester, find.text('Todos'));
       expect(find.text('Yali'), findsOneWidget);
       expect(find.text('Coco'), findsOneWidget);
-      await _tap(tester, find.text('En proceso'));
-      expect(find.text('Coco'), findsOneWidget);
-      expect(find.text('Yali'), findsNothing);
-      await _tap(tester, find.bySemanticsLabel('Solicitudes'));
-      expect(find.text('Solicitante: Lucía Méndez'), findsOneWidget);
+      expect(find.text('Croqueta'), findsOneWidget);
+      expect(find.text('Luna'), findsOneWidget);
     },
   );
+
+  testWidgets('Signing out and back in preserves stored decisions', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository.signedIn();
+    final router = await _open(tester, AppRoutes.shelterRequests, auth: auth);
+    for (final name in ['Yali', 'Croqueta', 'Luna']) {
+      await _takeAction(tester, name, 'Aprobar');
+    }
+    await _tap(tester, find.bySemanticsLabel('Perros'));
+    await _tap(tester, find.text('En proceso'));
+    for (final name in ['Yali', 'Croqueta', 'Luna', 'Coco']) {
+      await _takeAction(tester, name, 'Finalizar adopción');
+    }
+    expect(find.text('No hay adopciones en proceso.'), findsOneWidget);
+
+    await _tap(tester, find.byTooltip('Perfil'));
+    await _tap(tester, find.text('Cerrar sesión'));
+    expect(router.routeInformationProvider.value.uri.path, AppRoutes.login);
+    expect(router.canPop(), isFalse);
+
+    auth.setAccount(FakeAuthRepository.testAccount);
+    await tester.pumpAndSettle();
+    router.go(AppRoutes.shelterDogs);
+    await tester.pumpAndSettle();
+    expect(find.text('Yali'), findsOneWidget);
+    expect(find.text('Coco'), findsOneWidget);
+    await _tap(tester, find.text('En proceso'));
+    expect(find.text('No hay adopciones en proceso.'), findsOneWidget);
+    await _tap(tester, find.bySemanticsLabel('Solicitudes'));
+    expect(find.text('No hay solicitudes activas.'), findsOneWidget);
+    expect(find.text('Solicitante: Lucía Méndez'), findsNothing);
+  });
 
   testWidgets('Shelter and adopter views retain state across switches', (
     tester,
@@ -141,7 +218,8 @@ void main() {
       router.routeInformationProvider.value.uri.path,
       AppRoutes.shelterRequests,
     );
-    expect(find.text('Yali'), findsNothing);
+    expect(_requestFor('Yali'), findsOneWidget);
+    expect(find.text('Estado: En proceso'), findsNWidgets(2));
     await _tap(tester, find.bySemanticsLabel('Perros'));
     expect(_requestFor('Yali'), findsOneWidget);
     await _tap(tester, find.text('Todos'));
@@ -153,6 +231,159 @@ void main() {
     expect(find.text('Yali'), findsNothing);
     expect(find.text('Croqueta'), findsOneWidget);
   });
+
+  testWidgets('Reloads stale detail status and retries decision failures', (
+    tester,
+  ) async {
+    final repository = FakeShelterAdoptionRepository(adoptions: _adoptions);
+    repository.onDecision = (id, decision) async {
+      repository.adoptions[id] = repository.adoptions[id]!.copyWith(
+        status: ShelterAdoptionStatus.inProgress,
+      );
+      throw const ShelterAdoptionConflict();
+    };
+    await _open(
+      tester,
+      '${AppRoutes.shelterRequests}/Yali-request',
+      adoptions: repository,
+    );
+    await _tap(tester, find.text('Aprobar'));
+    expect(find.text('Aprobar'), findsNothing);
+    expect(find.text('En proceso'), findsOneWidget);
+    expect(
+      find.text('La decisión no se pudo aplicar. Revisa el estado actual.'),
+      findsOneWidget,
+    );
+
+    final save = Completer<void>();
+    repository.onDecision = (_, _) => save.future;
+    final complete = find.widgetWithText(FilledButton, 'Finalizar adopción');
+    await tester.tap(complete);
+    await tester.pump();
+    expect(tester.widget<FilledButton>(complete).onPressed, isNull);
+    expect(repository.decisions, hasLength(2));
+    save.completeError(Exception('Network failure'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('No pudimos guardar la decisión. Intenta de nuevo.'),
+      findsOneWidget,
+    );
+
+    repository.onDecision = null;
+    await _tap(tester, complete);
+    expect(_requestFor('Yali'), findsNothing);
+    expect(_requestFor('Coco'), findsOneWidget);
+  });
+
+  testWidgets(
+    'A decision finishing on another tab closes only its own detail',
+    (tester) async {
+      final save = Completer<void>();
+      final repository = FakeShelterAdoptionRepository(adoptions: _adoptions)
+        ..onDecision = (_, _) => save.future;
+      final router = await _open(
+        tester,
+        AppRoutes.shelterRequests,
+        adoptions: repository,
+      );
+      await _tap(tester, _requestFor('Yali'));
+      await tester.tap(find.text('Aprobar'));
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Perros'));
+      await tester.pumpAndSettle();
+
+      save.complete();
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, AppRoutes.shelterDogs);
+      expect(find.text('Perros del refugio'), findsOneWidget);
+
+      await _tap(tester, find.bySemanticsLabel('Solicitudes'));
+      expect(router.state.uri.path, AppRoutes.shelterRequests);
+      expect(_requestFor('Yali'), findsOneWidget);
+      expect(find.text('Aprobar'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Retries a failed list and ignores a late response from another filter',
+    (tester) async {
+      final repository = FakeShelterAdoptionRepository();
+      var activeReads = 0;
+      final lateActive = Completer<List<ShelterAdoption>>();
+      repository.onLoad = (_, filter) async {
+        if (filter == ShelterAdoptionFilter.inProgress) {
+          return [_adoptions.last];
+        }
+        if (++activeReads == 1) throw Exception('Network failure');
+        return lateActive.future;
+      };
+      await _open(tester, AppRoutes.shelterRequests, adoptions: repository);
+      expect(find.text('No pudimos cargar las solicitudes.'), findsOneWidget);
+      await tester.tap(find.text('Reintentar'));
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      await tester.tap(find.text('En proceso'));
+      await tester.pumpAndSettle();
+      expect(_requestFor('Coco'), findsOneWidget);
+      lateActive.complete(_adoptions);
+      await tester.pumpAndSettle();
+      expect(_requestFor('Coco'), findsOneWidget);
+      expect(_requestFor('Yali'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Discards an in-flight refresh when the signed-in account changes',
+    (tester) async {
+      final auth = FakeAuthRepository.signedIn();
+      final repository = FakeShelterAdoptionRepository();
+      final lateFirstAccount = Completer<List<ShelterAdoption>>();
+      var firstReads = 0;
+      repository.onLoad = (accountId, _) async {
+        if (accountId == 'other-representative') {
+          return [
+            _adoptions.last.copyWith(
+              applicantName: 'Solicitante de otra cuenta',
+            ),
+          ];
+        }
+        if (++firstReads == 1) return [_adoptions.first];
+        return lateFirstAccount.future;
+      };
+      await _open(
+        tester,
+        AppRoutes.shelterRequests,
+        auth: auth,
+        adoptions: repository,
+      );
+      expect(_requestFor('Yali'), findsOneWidget);
+      final refresh = tester.widget<RefreshIndicator>(
+        find.byType(RefreshIndicator),
+      );
+      unawaited(refresh.onRefresh());
+      await tester.pump();
+      expect(_requestFor('Yali'), findsOneWidget);
+      auth.setAccount(
+        const AuthAccount(
+          id: 'other-representative',
+          email: 'other@example.test',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(_requestFor('Yali'), findsNothing);
+      expect(
+        find.text('Solicitante: Solicitante de otra cuenta'),
+        findsOneWidget,
+      );
+      lateFirstAccount.complete([_adoptions.first]);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Solicitante: Solicitante de otra cuenta'),
+        findsOneWidget,
+      );
+      expect(_requestFor('Yali'), findsNothing);
+    },
+  );
 
   testWidgets('Back from a request preserves the list scroll position', (
     tester,
@@ -200,32 +431,39 @@ void main() {
     final addDog = find.byTooltip('Agregar perro');
     final name = find.widgetWithText(TextFormField, 'Nombre');
     final description = find.widgetWithText(TextFormField, 'Descripción');
-    final age = find.widgetWithText(DropdownButtonFormField<String>, 'Edad');
+    final young = find.widgetWithText(FilterChip, 'Joven');
     await _tap(tester, addDog);
     expect(find.byType(AppTabBar), findsNothing);
     await tester.enterText(name, 'Milo');
-    await _tap(tester, age);
-    await _tap(tester, find.text('Joven').hitTestable().last);
-    expect(find.text('Joven').hitTestable(), findsOneWidget);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await _tap(tester, young);
+    expect(tester.widget<FilterChip>(young).selected, isTrue);
     await _expectReachable(tester, description);
     await tester.enterText(description, 'Le gusta jugar.');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
     await _tap(tester, find.text('Guardar'));
+    expect(find.text('Agrega al menos una foto.'), findsOneWidget);
+    await _tap(tester, find.byTooltip('Volver'));
     expect(tester.state<ScrollableState>(scrollable).position.pixels, offset);
     expect(find.text('Milo'), findsNothing);
 
     await _tap(tester, find.text('En proceso'));
     await _tap(tester, addDog);
     expect(find.text('Milo'), findsNothing);
-    expect(find.text('Joven').hitTestable(), findsNothing);
+    expect(tester.widget<FilterChip>(young).selected, isFalse);
     expect(find.text('Le gusta jugar.'), findsNothing);
     await tester.enterText(name, 'Toby');
-    await _tap(tester, find.byType(BackButton));
+    await _tap(tester, find.byTooltip('Volver'));
     expect(_requestFor('Coco'), findsOneWidget);
     expect(inventory, findsNothing);
 
     await _tap(tester, addDog);
     expect(find.text('Toby'), findsNothing);
     await _tap(tester, find.text('Guardar'));
+    expect(find.text('Escribe el nombre.'), findsOneWidget);
+    await _tap(tester, find.byTooltip('Volver'));
     expect(_requestFor('Coco'), findsOneWidget);
   });
 
@@ -238,7 +476,7 @@ void main() {
     );
     expect(find.text('Agregar perro'), findsOneWidget);
     expect(find.byType(AppTabBar), findsNothing);
-    await _tap(tester, find.byType(BackButton));
+    await _tap(tester, find.byTooltip('Volver'));
     expect(
       router.routeInformationProvider.value.uri.path,
       AppRoutes.shelterDogs,
@@ -274,15 +512,21 @@ void main() {
           find.widgetWithText(TextFormField, label),
         );
       }
-      for (final label in ['Edad', 'Sexo', 'Tamaño']) {
-        await _expectReachable(
-          tester,
-          find.widgetWithText(DropdownButtonFormField<String>, label),
-        );
+      for (final field in [
+        find.text('Casa y departamento'),
+        find.text('Macho'),
+        find.widgetWithText(FilterChip, 'Cachorro'),
+        find.widgetWithText(FilterChip, 'Pequeño'),
+        find.text('Vacunas al día'),
+        find.widgetWithText(FilterChip, 'Alta'),
+        find.text('Sociable con otras mascotas'),
+        find.text('Sociable con personas'),
+      ]) {
+        await _expectReachable(tester, field);
       }
       final upload = find.widgetWithText(OutlinedButton, 'Subir foto');
       await _expectReachable(tester, upload);
-      expect(tester.widget<OutlinedButton>(upload).onPressed, isNull);
+      expect(tester.widget<OutlinedButton>(upload).onPressed, isNotNull);
       await _tap(tester, find.text('Guardar'));
       expect(tester.takeException(), isNull);
     });
@@ -322,14 +566,30 @@ void main() {
       expect(find.text('Cerrar sesión'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      final yali = find.byKey(const ValueKey('Yali'));
-      final croqueta = find.byKey(const ValueKey('Croqueta'));
-      expect(tester.getTopLeft(yali).dx, tester.getTopLeft(croqueta).dx);
-      expect(
-        tester.getTopLeft(yali).dy,
-        lessThan(tester.getTopLeft(croqueta).dy),
+      final inventoryScroll = find.descendant(
+        of: find.byKey(const PageStorageKey('shelterInventory')),
+        matching: find.byType(Scrollable),
       );
-      await _tap(tester, find.text('En proceso'));
+      for (final name in ['Yali', 'Croqueta']) {
+        final pet = find.byKey(ValueKey(name));
+        await tester.scrollUntilVisible(pet, 100, scrollable: inventoryScroll);
+        await _expectReachable(tester, pet);
+      }
+      final inProgressTab = find.text('En proceso');
+      await tester.scrollUntilVisible(
+        inProgressTab,
+        -100,
+        scrollable: inventoryScroll,
+      );
+      await _tap(tester, inProgressTab);
+      await tester.scrollUntilVisible(
+        _requestFor('Coco'),
+        100,
+        scrollable: find.descendant(
+          of: find.byKey(const PageStorageKey('shelterInProgress')),
+          matching: find.byType(Scrollable),
+        ),
+      );
       await _tap(tester, _requestFor('Coco'));
       await _expectReachable(tester, find.text('Finalizar adopción'));
       await _tap(tester, find.byType(BackButton));
@@ -345,6 +605,8 @@ Future<GoRouter> _open(
   Size size = const Size(390, 740),
   ThemeMode themeMode = ThemeMode.light,
   double textScale = 1,
+  FakeAuthRepository? auth,
+  ShelterAdoptionRepository? adoptions,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -353,27 +615,27 @@ Future<GoRouter> _open(
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPadding);
 
-  final router = AppRouter.createRouter(initialLocation: location);
-  addTearDown(router.dispose);
-  await tester.pumpWidget(
-    MaterialApp.router(
-      routerConfig: router,
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      themeMode: themeMode,
-      builder: (context, child) => MediaQuery.withClampedTextScaling(
-        minScaleFactor: textScale,
-        maxScaleFactor: textScale,
-        child: child!,
-      ),
+  final router = await pumpSignedInApp(
+    tester,
+    initialLocation: location,
+    auth: auth,
+    adoptionRepository:
+        adoptions ?? FakeShelterAdoptionRepository(adoptions: _adoptions),
+    inventoryRepository: FakeShelterInventoryRepository(
+      (_) async => _inventory,
+    ),
+    themeMode: themeMode,
+    builder: (context, child) => MediaQuery.withClampedTextScaling(
+      minScaleFactor: textScale,
+      maxScaleFactor: textScale,
+      child: child!,
     ),
   );
-  await tester.pumpAndSettle();
   return router;
 }
 
 Finder _requestFor(String dogName) => find.descendant(
-  of: find.bySemanticsLabel('Ver solicitud de $dogName'),
+  of: find.byKey(ValueKey('$dogName-request')),
   matching: find.byType(ListTile),
 );
 

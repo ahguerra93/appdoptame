@@ -21,14 +21,26 @@ Python 3 is the only requirement. Run from the repository root:
 
 ```sh
 python3 supabase/tests/check_dev_access.py --phase api
+python3 supabase/tests/check_dev_access.py --phase account-access
+python3 supabase/tests/check_dev_access.py --phase shelter-inventory
 python3 supabase/tests/check_dev_access.py --phase storage
 python3 supabase/tests/check_dev_access.py --phase identity-draft
 ```
 
-Each run prompts for the publishable key and five passwords without echoing
-them. No credential files or dependencies are required. The script keeps user
+Each run prompts for the publishable key and the passwords for the accounts
+it checks without echoing them. No credential files or dependencies are required. The script keeps user
 access tokens in memory, never prints them, and exits with a nonzero status
 on a failed check. It targets only the dev project and rejects redirects.
+
+The `account-access` phase checks that anonymous callers are denied and each
+existing QA account receives its expected shelter and admin flags. It makes
+no changes to app records. To cover pending and rejected representatives and
+an account with both permissions, run [account_access_checks.sql](account_access_checks.sql)
+against a local database with the migrations applied. Its fixtures are rolled back.
+
+The `shelter-inventory` phase signs in as the two existing QA representatives
+and runs the inventory query used by Flutter. It checks the selected shelter
+and its exact listed and draft pets. It only reads app records.
 
 Use `--verbose` to print request URLs and HTTP status codes without logging
 credentials or response bodies. If Python on macOS reports an untrusted TLS
@@ -51,6 +63,14 @@ python3 supabase/tests/check_dev_access.py --phase identity-reviewed
 This verifies that the admin can download the submitted files, the owner
 retains access, and other adopters and shelters are denied. The retained
 identity test files and fixtures are removed after hosted testing is complete.
+
+## Pet listing Edge Function
+
+Run the local handler tests with `node --test supabase/functions/list-pets/handler.test.mjs`.
+For authenticated dev checks, run `python3 supabase/tests/check_dev_list_pets.py --verbose`.
+See the [list-pets contract](../functions/list-pets/README.md) for filters and scope;
+the script prompts for the publishable key and three QA passwords, tests signed
+cover downloads, and cleans up only its own temporary QA images.
 
 ## Workflow integration checks
 

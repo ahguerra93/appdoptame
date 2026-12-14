@@ -1,18 +1,14 @@
-import 'package:appdoptame/app_theme.dart';
 import 'package:appdoptame/config/routing/router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fake_auth.dart';
 
 void main() {
   testWidgets('Inicio opens the four-step shelter onboarding preview', (
     tester,
   ) async {
-    final router = AppRouter.createRouter(initialLocation: AppRoutes.home);
-    addTearDown(router.dispose);
-    await tester.pumpWidget(
-      MaterialApp.router(routerConfig: router, theme: AppTheme.light),
-    );
-    await tester.pumpAndSettle();
+    await pumpSignedInApp(tester, initialLocation: AppRoutes.home);
 
     final shelterTile = find.byKey(const Key('homeShelterTile'));
     final shelterAction = find.descendant(
@@ -95,26 +91,18 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      final router = AppRouter.createRouter(
+      final router = await pumpSignedInApp(
+        tester,
         initialLocation:
             '/inicio/refugio/completar-perfil/datos-del-refugio/'
             'verificar-identidad/aprobacion',
-      );
-      addTearDown(router.dispose);
-      await tester.pumpWidget(
-        MaterialApp.router(
-          routerConfig: router,
-          theme: AppTheme.light,
-          darkTheme: AppTheme.dark,
-          themeMode: mode,
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: const TextScaler.linear(1.6)),
-            child: child!,
-          ),
+        themeMode: mode,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.6)),
+          child: child!,
         ),
       );
-      await tester.pumpAndSettle();
 
       for (final screen in <(String, String)>[
         ('En espera de aprobación', 'Volver a inicio'),

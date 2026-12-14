@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app_colors.dart';
 import '../../../common/widgets/app_tab_bar.dart';
+import '../../../common/widgets/management_preview_notice.dart';
 import '../../../common/widgets/profile_drawer.dart';
 import '../../../config/routing/router.dart';
+import '../../auth/presentation/cubit/session_cubit.dart';
 
 class AdminTabShell extends StatelessWidget {
   const AdminTabShell({required this.navigationShell, super.key});
@@ -20,10 +23,16 @@ class AdminTabShell extends StatelessWidget {
         switchLabel: 'Cambiar a la vista de adopción',
         switchIcon: Icons.pets_rounded,
         onSwitchMode: () => context.go(AppRoutes.home),
-        onLogout: () => context.go(AppRoutes.login),
+        onLogout: context.read<SessionCubit>().signOut,
       ),
       endDrawerEnableOpenDragGesture: false,
-      body: navigationShell,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: navigationShell),
+          const ManagementPreviewNotice(),
+        ],
+      ),
       bottomNavigationBar: AppTabBar(
         selectedIndex: navigationShell.currentIndex,
         onSelected: navigationShell.goBranch,

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app_colors.dart';
 import '../../../common/widgets/app_tab_bar.dart';
 import '../../../common/widgets/profile_drawer.dart';
 import '../../../config/routing/router.dart';
+import '../../auth/domain/account_access.dart';
+import '../../auth/presentation/cubit/session_cubit.dart';
 
 class PetsTabShell extends StatelessWidget {
   const PetsTabShell({required this.navigationShell, super.key});
@@ -43,21 +46,42 @@ class PetsTabShell extends StatelessWidget {
           ? AppColors.favoritesBackground
           : theme.scaffoldBackgroundColor,
       body: navigationShell,
-      endDrawer: selectedIndex == 0
-          ? ProfileDrawer(
-              switchLabel: 'Cambiar a la vista de refugio',
-              switchIcon: Icons.home_work_rounded,
-              onSwitchMode: () => context.go(AppRoutes.shelterRequests),
-              onOpenAdmin: () => context.go(AppRoutes.adminShelters),
-              onLogout: () => context.go(AppRoutes.login),
-            )
-          : null,
+      endDrawer: selectedIndex == 0 ? const _AdopterProfileDrawer() : null,
       endDrawerEnableOpenDragGesture: false,
       bottomNavigationBar: AppTabBar(
         tabs: tabs,
         selectedIndex: selectedIndex,
         onSelected: navigationShell.goBranch,
       ),
+    );
+  }
+}
+
+class _AdopterProfileDrawer extends StatelessWidget {
+  const _AdopterProfileDrawer();
+
+  @override
+  Widget build(BuildContext context) {
+    final session = context.watch<SessionCubit>();
+    final state = session.state;
+    final signedIn = state is SessionSignedIn ? state : null;
+    final access = signedIn?.access;
+    final canManageShelters =
+        access?.allows(AccountPermission.manageShelters) == true;
+
+    return ProfileDrawer(
+      switchLabel: canManageShelters ? 'Cambiar a la vista de refugio' : null,
+      switchIcon: Icons.home_work_rounded,
+      onSwitchMode: canManageShelters
+          ? () => context.go(AppRoutes.shelterRequests)
+          : null,
+      onOpenAdmin: access?.allows(AccountPermission.admin) == true
+          ? () => context.go(AppRoutes.adminShelters)
+          : null,
+      onLogout: session.signOut,
+      onRetryAccess: signedIn?.accessCheckFailed == true
+          ? session.refreshAccess
+          : null,
     );
   }
 }

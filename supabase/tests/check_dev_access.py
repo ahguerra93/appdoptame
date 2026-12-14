@@ -340,9 +340,54 @@ def check_identity_images(client, verification_id, stage):
         print("Synthetic ID images are retained for the submitted-image check.")
 
 
+def check_account_access(client):
+    path = "/rest/v1/rpc/current_account_access"
+    status, _ = client.request("POST", path, data={})
+    require(status in (401, 403), f"Anonymous account access check returned HTTP {status}")
+    print("PASS: anonymous account access check denied")
+    for role in EMAILS:
+        status, body = client.request("POST", path, role, data={})
+        require(status == 200, f"{role} account access check returned HTTP {status}")
+        access = json.loads(body)
+        require(
+            isinstance(access, dict)
+            and access.keys() == {"can_manage_shelters", "is_admin"}
+            and access["can_manage_shelters"] is role.startswith("shelter-")
+            and access["is_admin"] is (role == "admin"),
+            f"{role} account access flags did not match expectations",
+        )
+        print(f"PASS: {role} account access")
+
+
+INVENTORY_FIXTURES = {
+    "shelter-a": ("QA Shelter A", [("QA Bimba", "listed"), ("QA Luna", "draft")]),
+    "shelter-b": ("QA Shelter B", [("QA Coco", "listed"), ("QA Yali", "draft")]),
+}
+
+
+def check_shelter_inventory(client):
+    for role, (name, expected_pets) in INVENTORY_FIXTURES.items():
+        shelters = client.rows(role, "shelters", **{
+            "select": "id,name,pets(id,name,age_group,listing_status)",
+            "representative_id": f"eq.{client.ids[role]}",
+            "status": "eq.approved",
+            "order": "created_at.asc,id.asc",
+            "limit": 1,
+            "pets.listing_status": "in.(listed,draft)",
+            "pets.order": "name.asc,id.asc",
+            "pets.offset": 0,
+            "pets.limit": 100,
+        })
+        shelter = exactly_one(shelters, f"{role} inventory shelter")
+        require(shelter["name"] == name, f"{role} returned the wrong shelter")
+        actual = [(pet["name"], pet["listing_status"]) for pet in shelter["pets"]]
+        require(actual == expected_pets, f"{role} returned an unexpected inventory")
+        print(f"PASS: {role} sees its expected listed and draft pets")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--phase", choices=("api", "storage", "identity-draft", "identity-reviewed"),
+    parser.add_argument("--phase", choices=("account-access", "shelter-inventory", "api", "storage", "identity-draft", "identity-reviewed"),
                         default="api")
     parser.add_argument("--verbose", action="store_true",
                         help="Show request URLs, HTTP methods and response status codes")
@@ -352,9 +397,15 @@ def main():
     key = getpass.getpass("Dev Supabase publishable key: ").strip()
     require(key.startswith("sb_publishable_"), "Use the dev publishable key (sb_publishable_...).")
     client = Client(key, verbose=args.verbose)
-    for role, email in EMAILS.items():
+    roles = INVENTORY_FIXTURES if args.phase == "shelter-inventory" else EMAILS
+    for role in roles:
+        email = EMAILS[role]
         client.login(role, getpass.getpass(f"Password for {email}: "))
-    if args.phase == "api":
+    if args.phase == "account-access":
+        check_account_access(client)
+    elif args.phase == "shelter-inventory":
+        check_shelter_inventory(client)
+    elif args.phase == "api":
         check_api(client, get_fixture_pets(client))
     elif args.phase == "storage":
         check_storage(client, get_fixture_pets(client))
