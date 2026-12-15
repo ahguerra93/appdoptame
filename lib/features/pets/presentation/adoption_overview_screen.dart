@@ -5,7 +5,9 @@ import '../../../common/widgets/onboarding_overview_screen.dart';
 import '../../../config/routing/router.dart';
 
 class AdoptionOverviewScreen extends StatelessWidget {
-  const AdoptionOverviewScreen({super.key});
+  const AdoptionOverviewScreen({super.key, required this.petId});
+
+  final String petId;
 
   static const _steps = [
     'Completa tus datos 👀',
@@ -19,6 +21,9 @@ class AdoptionOverviewScreen extends StatelessWidget {
     title: '¡Felicidades!',
     description: 'Sigue estos pasos para pronto estar con tu huellita.',
     steps: _steps,
-    onStart: () => context.pushNamed(AppRoutes.completeProfileName),
+    onStart: () => context.pushNamed(
+      AppRoutes.completeProfileName,
+      pathParameters: {AppRoutes.petId: petId},
+    ),
   );
 }

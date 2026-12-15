@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:appdoptame/common/domain/adoption_status.dart';
 import 'package:appdoptame/features/shelters/data/supabase_shelter_adoption_repository.dart';
 import 'package:appdoptame/features/shelters/domain/shelter_adoption.dart';
 import 'package:appdoptame/features/shelters/domain/shelter_adoption_repository.dart';
@@ -76,7 +77,7 @@ void main() {
       expect(adoptions, hasLength(51));
       expect(adoptions.first.id, 'request-0');
       expect(adoptions.last.id, 'last');
-      expect(adoptions.first.status, ShelterAdoptionStatus.inProgress);
+      expect(adoptions.first.status, AdoptionStatus.inProgress);
       expect(adoptions.first.petName, 'Luna');
       expect(adoptions.first.applicantName, 'Ana Pérez');
       expect(adoptions.first.reviewDueAt, DateTime.utc(2026, 12, 27, 12));
@@ -138,7 +139,7 @@ void main() {
       final result = await repository.find('rep-a', _requestId);
       final adoption = (result as ShelterAdoptionFound).adoption;
       expect(adoption.id, _requestId);
-      expect(adoption.status, ShelterAdoptionStatus.completed);
+      expect(adoption.status, AdoptionStatus.completed);
       expect(adoption.applicantPhone, '+591 70000000');
       expect(adoption.applicantCity, 'La Paz');
       expect(adoption.petName, 'Luna');

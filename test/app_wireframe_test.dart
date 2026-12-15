@@ -1,9 +1,13 @@
 import 'dart:ui' show CheckedState;
 
 import 'package:appdoptame/app_theme.dart';
+import 'package:appdoptame/common/widgets/signed_pet_photo.dart';
 import 'package:appdoptame/config/routing/router.dart';
+import 'package:appdoptame/features/auth/domain/auth_account.dart';
 import 'package:appdoptame/features/auth/presentation/login_screen.dart';
+import 'package:appdoptame/features/pets/domain/pet_catalog.dart';
 import 'package:appdoptame/features/pets/presentation/adoption_overview_screen.dart';
+import 'package:appdoptame/features/pets/presentation/catalog_pet_detail_screen.dart';
 import 'package:appdoptame/features/pets/presentation/complete_profile_screen.dart';
 import 'package:appdoptame/features/pets/presentation/favorite_pets_screen.dart';
 import 'package:appdoptame/features/pets/presentation/id_verification_screen.dart';
@@ -13,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_auth.dart';
+import 'support/fake_pet_catalog.dart';
 
 void main() {
   testWidgets('login opens Inicio, then the dashboard and Bimba detail', (
@@ -25,7 +30,16 @@ void main() {
 
     final auth = FakeAuthRepository();
     addTearDown(auth.dispose);
-    await tester.pumpWidget(auth.buildApp());
+    var bimbaIsFavorite = false;
+    final catalog = FakePetCatalogRepository(
+      onFind: (_) async => CatalogPetProfile(
+        pet: catalogBimba.copyWith(isFavorite: bimbaIsFavorite),
+        shelterName: 'Santuario Maison Amatlan (Bull and Bear)',
+        gallery: const [],
+      ),
+      onSetFavorite: (_, _, isFavorite) async => bimbaIsFavorite = isFavorite,
+    );
+    await tester.pumpWidget(auth.buildApp(catalogRepository: catalog));
     await tester.pumpAndSettle();
 
     final loginButton = find.byKey(const Key('loginButton'));
@@ -83,7 +97,10 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Adopta'));
     await tester.pumpAndSettle();
     expect(find.text('Bimba'), findsOneWidget);
-    final featuredImage = find.byKey(const Key('featuredPetImage'));
+    final featuredImage = find.descendant(
+      of: find.byKey(ValueKey(catalogBimba.id)),
+      matching: find.byType(SignedPetPhoto),
+    );
     expect(featuredImage, findsOneWidget);
 
     final dashboardScroll = tester.state<ScrollableState>(
@@ -100,7 +117,7 @@ void main() {
     );
     await tester.tapAt(tester.getCenter(featuredImage));
     await tester.pumpAndSettle();
-    expect(find.byType(PetDetailScreen), findsOneWidget);
+    expect(find.byType(CatalogPetDetailScreen), findsOneWidget);
     expect(find.text('Bimba'), findsOneWidget);
     expect(find.text('Adopta'), findsNothing);
 
@@ -125,6 +142,12 @@ void main() {
     await tester.tap(adopt);
     await tester.pumpAndSettle();
     expect(find.byType(AdoptionOverviewScreen), findsOneWidget);
+    expect(
+      tester
+          .widget<AdoptionOverviewScreen>(find.byType(AdoptionOverviewScreen))
+          .petId,
+      catalogBimba.id,
+    );
     expect(find.text('¡Felicidades!'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
     expect(find.text('Completa tus datos 👀'), findsOneWidget);
@@ -144,6 +167,12 @@ void main() {
     await tester.tap(start);
     await tester.pumpAndSettle();
     expect(find.byType(CompleteProfileScreen), findsOneWidget);
+    expect(
+      tester
+          .widget<CompleteProfileScreen>(find.byType(CompleteProfileScreen))
+          .petId,
+      catalogBimba.id,
+    );
     expect(find.text('Completa tus datos'), findsOneWidget);
     final name = find.text('Tu nombre');
     await tester.tap(name);
@@ -204,6 +233,10 @@ void main() {
     await tester.pumpAndSettle();
     final verification = find.byType(IdVerificationScreen);
     expect(verification, findsOneWidget);
+    expect(
+      tester.widget<IdVerificationScreen>(verification).petId,
+      catalogBimba.id,
+    );
     expect(find.text('Sube tus documentos'), findsOneWidget);
     expect(find.textContaining('no mayor a 3 meses'), findsOneWidget);
     expect(find.text('Adopta'), findsNothing);
@@ -258,7 +291,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Volver'));
     await tester.pumpAndSettle();
-    expect(find.byType(PetDetailScreen), findsOneWidget);
+    expect(find.byType(CatalogPetDetailScreen), findsOneWidget);
     expect(detailScroll.position.pixels, detailOffset);
 
     await tester.tap(adopt);
@@ -266,7 +299,7 @@ void main() {
     expect(find.byType(AdoptionOverviewScreen), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.byType(PetDetailScreen), findsOneWidget);
+    expect(find.byType(CatalogPetDetailScreen), findsOneWidget);
     expect(detailScroll.position.pixels, detailOffset);
     await tester.scrollUntilVisible(favorite, -200);
     expect(tester.widget<IconButton>(favorite).isSelected, isTrue);
@@ -278,7 +311,7 @@ void main() {
 
     await tester.tap(find.text('Bimba'));
     await tester.pumpAndSettle();
-    expect(tester.widget<IconButton>(favorite).isSelected, isFalse);
+    expect(tester.widget<IconButton>(favorite).isSelected, isTrue);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -316,10 +349,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(
-      MaterialApp(theme: AppTheme.light, home: const PetsDashboardScreen()),
-    );
-    await tester.pumpAndSettle();
+    await pumpSignedInApp(tester, initialLocation: AppRoutes.pets);
 
     expect(find.text('Bimba'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -330,10 +360,24 @@ void main() {
   ) async {
     _usePhoneSize(tester, const Size(390, 760));
     final auth = FakeAuthRepository.signedIn();
+    final removed = <String, Set<String>>{};
+    final catalog = FakePetCatalogRepository(
+      onLoadFavorites: (accountId, _) async => FavoritePetsPage(
+        entries: [
+          for (final pet in fakeCatalogPets.skip(1))
+            if (removed[accountId]?.contains(pet.id) != true)
+              savedCatalogPet(pet),
+        ],
+        hasMore: false,
+      ),
+      onSetFavorite: (accountId, petId, _) async =>
+          (removed[accountId] ??= {}).add(petId),
+    );
     final router = await pumpSignedInApp(
       tester,
       initialLocation: AppRoutes.pets,
       auth: auth,
+      catalogRepository: catalog,
     );
 
     final dashboardScroll = tester.state<ScrollableState>(
@@ -360,8 +404,8 @@ void main() {
       find.byType(Scrollable),
     );
     expect(
-      tester.getTopLeft(find.byKey(const ValueKey('Yali'))).dy,
-      tester.getTopLeft(find.byKey(const ValueKey('Croqueta'))).dy,
+      tester.getTopLeft(find.byKey(const ValueKey('yali'))).dy,
+      tester.getTopLeft(find.byKey(const ValueKey('croqueta'))).dy,
     );
 
     for (final (index, name) in ['Yali', 'Croqueta', 'Luna', 'Coco'].indexed) {
@@ -371,8 +415,9 @@ void main() {
       final offset = favoritesScroll.position.pixels;
       await tester.tap(cardName);
       await tester.pumpAndSettle();
-      expect(find.byType(PetDetailScreen), findsOneWidget);
-      expect(find.text('Bimba'), findsOneWidget);
+      expect(find.byType(CatalogPetDetailScreen), findsOneWidget);
+      expect(find.text(name), findsOneWidget);
+      expect(catalog.details.last, fakeCatalogPets[index + 1].id);
       expect(find.byType(FavoritePetsScreen), findsNothing);
 
       if (index.isEven) {
@@ -415,7 +460,7 @@ void main() {
     expect(find.text('Yali'), findsNothing);
 
     final adopt = find.descendant(
-      of: find.byKey(const ValueKey('Croqueta')),
+      of: find.byKey(const ValueKey('croqueta')),
       matching: find.widgetWithText(FilledButton, 'Adoptar'),
     );
     await tester.ensureVisible(adopt);
@@ -425,7 +470,7 @@ void main() {
       find.text('El proceso de adopción estará disponible pronto.'),
       findsOneWidget,
     );
-    expect(find.byType(PetDetailScreen), findsNothing);
+    expect(find.byType(CatalogPetDetailScreen), findsNothing);
 
     for (final name in ['Croqueta', 'Luna', 'Coco']) {
       final remove = find.byTooltip('Quitar a $name de favoritos');
@@ -437,7 +482,9 @@ void main() {
     expect(find.text('Aún no tienes mascotas favoritas.'), findsOneWidget);
     auth.setAccount(null);
     await tester.pumpAndSettle();
-    auth.setAccount(FakeAuthRepository.testAccount);
+    auth.setAccount(
+      const AuthAccount(id: 'another-user', email: 'another@example.test'),
+    );
     await tester.pumpAndSettle();
     router.go(AppRoutes.favorites);
     await tester.pumpAndSettle();
@@ -577,14 +624,20 @@ void main() {
           tester,
           initialLocation: AppRoutes.favorites,
           theme: theme,
+          catalogRepository: FakePetCatalogRepository(
+            onLoadFavorites: (_, _) async => FavoritePetsPage(
+              entries: fakeCatalogPets.skip(1).map(savedCatalogPet).toList(),
+              hasMore: false,
+            ),
+          ),
           builder: (context, child) => MediaQuery.withClampedTextScaling(
             minScaleFactor: 2,
             maxScaleFactor: 2,
             child: child!,
           ),
         );
-        final yali = find.byKey(const ValueKey('Yali'));
-        final croqueta = find.byKey(const ValueKey('Croqueta'));
+        final yali = find.byKey(const ValueKey('yali'));
+        final croqueta = find.byKey(const ValueKey('croqueta'));
         expect(tester.getTopLeft(yali).dx, tester.getTopLeft(croqueta).dx);
         expect(
           tester.getTopLeft(yali).dy,
@@ -592,7 +645,7 @@ void main() {
         );
 
         final adopt = find.descendant(
-          of: find.byKey(const ValueKey('Coco')),
+          of: find.byKey(const ValueKey('coco')),
           matching: find.widgetWithText(FilledButton, 'Adoptar'),
         );
         await tester.ensureVisible(adopt);

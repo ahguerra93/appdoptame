@@ -15,13 +15,11 @@ from check_dev_access import (
     EMAILS,
     PNG,
     CheckFailed,
-    check_identity_images,
     exactly_one,
     get_fixture_pets,
     require,
 )
 
-REJECTION_REASON = "QA workflow: synthetic images removed"
 DOCUMENT_TYPES = ("photo_with_id", "official_id")
 WORKFLOW_SHELTER = "QA Workflow Shelter"
 WORKFLOW_PET = "QA Workflow Pet"
@@ -64,187 +62,64 @@ def expect_rpc_error(client, role, name, expected_code, **params):
     )
 
 
-def qa_documents(client, verification_id):
-    """Return the number of synthetic files present, without treating other data as QA."""
-    metadata = client.rows(
-        "adopter-b",
-        "identity_documents",
-        select="document_type,provider,bucket,object_key",
-        verification_id=f"eq.{verification_id}",
-    )
-    present = 0
-    for doc in metadata:
-        kind = doc["document_type"]
-        path = f"{client.ids['adopter-b']}/{verification_id}/qa-access-{kind}.png"
-        require(
-            kind in DOCUMENT_TYPES and doc["provider"] == "supabase"
-            and doc["bucket"] == "identity-documents" and doc["object_key"] == path,
-            "Unexpected identity document; the test only handles synthetic QA images.",
-        )
-        status, body = client.download("adopter-b", "identity-documents", path)
+def upload_identity_images(client, role, verification_id, prefix):
+    bucket = "identity-documents"
+    paths = []
+    for kind in DOCUMENT_TYPES:
+        path = f"{client.ids[role]}/{verification_id}/{prefix}-{kind}.png"
+        status, content = client.download(role, bucket, path)
         if status == 200:
-            require(body == PNG, "Existing identity image is not the synthetic PNG.")
-            present += 1
+            require(content == PNG, "Existing identity image is not the synthetic PNG")
         else:
-            require(status in (400, 404), f"Unexpected identity download HTTP {status}")
-    return present
+            require(client.upload(role, bucket, path) in (200, 201), "Identity image upload failed")
+        rows = client.rows(role, "identity_documents", select="object_key",
+                           verification_id=f"eq.{verification_id}", document_type=f"eq.{kind}")
+        if rows:
+            require(exactly_one(rows, "identity document")["object_key"] == path,
+                    "Existing identity document has a different path")
+        else:
+            require(client.change(role, "POST", "identity_documents", {
+                "verification_id": verification_id, "document_type": kind,
+                "provider": "supabase", "bucket": bucket, "object_key": path,
+            }) == 201, "Identity image metadata insert failed")
+        paths.append(path)
+    return paths
 
 
-def require_notification(client, verification_id, status):
-    rows = client.rows(
-        "adopter-b", "notifications", select="event_type,data", event_type="eq.identity_reviewed"
-    )
-    matches = [
-        row for row in rows
-        if row["data"].get("verification_id") == verification_id
-        and row["data"].get("status") == status
-    ]
-    require(len(matches) == 1, f"Expected one {status} identity review notification")
+def approve_shelter_identity(client, shelter_id):
+    expect_rpc_error(client, "shelter-b", "start_shelter_identity", "42501", p_shelter_id=shelter_id)
+    attempt = call_rpc(client, "shelter-a", "start_shelter_identity", p_shelter_id=shelter_id)
+    verification_id = attempt["id"]
+    require(attempt["shelter_id"] == shelter_id, "Identity attempt belongs to another registration")
+    if attempt["status"] == "approved":
+        return
+    expect_rpc_error(client, "admin", "review_shelter", "22023", p_shelter_id=shelter_id, p_approved=True)
+    bucket = "identity-documents"
+    if attempt["status"] == "draft":
+        paths = upload_identity_images(client, "shelter-a", verification_id, "qa-registration")
+        require(client.download("admin", bucket, paths[0])[0] in (400, 403, 404),
+                "Admin could read a draft identity file")
+        call_rpc(client, "shelter-a", "submit_identity_verification", p_verification_id=verification_id)
+    else:
+        paths = upload_identity_images(client, "shelter-a", verification_id, "qa-registration")
+    status, content = client.download("admin", bucket, paths[0])
+    require(status == 200 and content == PNG, "Admin could not read the submitted identity file")
+    require(client.download("shelter-b", bucket, paths[0])[0] in (400, 403, 404),
+            "Another shelter could read the submitted identity file")
+    expect_rpc_error(client, "shelter-a", "review_identity_verification", "42501",
+                     p_verification_id=verification_id, p_approved=True)
+    approved = call_rpc(client, "admin", "review_identity_verification",
+                        p_verification_id=verification_id, p_approved=True)
+    require(approved["status"] == "approved", "Identity approval failed")
+    require(client.download("admin", bucket, paths[0])[0] in (400, 403, 404),
+            "Admin could still read the identity file after review")
 
 
 def check_identity_workflow(client):
-    a = call_rpc(client, "adopter-a", "start_identity_verification")
-    require(a["status"] == "approved", "Adopter A's seeded identity is not approved")
-    require(
-        call_rpc(client, "adopter-a", "start_identity_verification")["id"] == a["id"],
-        "Approved identity was not reused",
-    )
-    print("PASS: existing approved identity is reused")
-
-    pet = get_fixture_pets(client)["QA Bimba"]
-    request = exactly_one(
-        client.rows("adopter-b", "adoption_requests", select="id,status,verification_id",
-                    pet_id=f"eq.{pet['id']}"),
-        "Adopter B seeded adoption request",
-    )
-    require(request["status"] in ("awaiting_verification", "pending"),
-            "Original QA adoption request is no longer in its expected test state")
-    current = call_rpc(client, "adopter-b", "start_identity_verification")
-    current_id = current["id"]
-    expect_rpc_error(
-        client, "adopter-a", "submit_identity_verification", "42501",
-        p_verification_id=current_id,
-    )
-    expect_rpc_error(
-        client, "adopter-b", "review_identity_verification", "42501",
-        p_verification_id=current_id, p_approved=True,
-    )
-    print("PASS: cross-account submission and non-admin review denied")
-
-    if current["status"] == "pending" and qa_documents(client, current_id) < 2:
-        # The earlier Storage tests intentionally deleted the old synthetic files.
-        expect_rpc_error(
-            client, "admin", "review_identity_verification", "22023",
-            p_verification_id=current_id, p_approved=True,
-        )
-        expect_rpc_error(
-            client, "admin", "review_identity_verification", "22023",
-            p_verification_id=current_id, p_approved=False,
-        )
-        rejected = call_rpc(
-            client, "admin", "review_identity_verification",
-            p_verification_id=current_id, p_approved=False, p_rejection_reason=REJECTION_REASON,
-        )
-        require(rejected["status"] == "rejected", "Old QA attempt was not rejected")
-        require(rejected["rejection_reason"] == REJECTION_REASON, "Rejection reason was not persisted")
-        require(rejected["reviewed_by"] == client.ids["admin"], "Incorrect identity reviewer")
-        require(
-            call_rpc(client, "admin", "review_identity_verification",
-                     p_verification_id=current_id, p_approved=False,
-                     p_rejection_reason=REJECTION_REASON)["reviewed_at"] == rejected["reviewed_at"],
-            "Repeated rejection changed the review timestamp",
-        )
-        require_notification(client, current_id, "rejected")
-        still_waiting = exactly_one(
-            client.rows("adopter-b", "adoption_requests", select="status", id=f"eq.{request['id']}"),
-            "waiting adoption request",
-        )
-        require(still_waiting["status"] == "awaiting_verification",
-                "A rejected identity unexpectedly advanced the adoption request")
-        current = call_rpc(client, "adopter-b", "start_identity_verification")
-        require(current["id"] != current_id, "Retry reused a rejected verification")
-        current_id = current["id"]
-
-    # A retry after an interrupted run can continue from a previously rejected attempt.
-    rejected_attempts = client.rows(
-        "adopter-b", "identity_verifications",
-        select="id,status,rejection_reason,reviewed_by", status="eq.rejected",
-    )
-    old = exactly_one(
-        [row for row in rejected_attempts if row["rejection_reason"] == REJECTION_REASON],
-        "rejected synthetic identity attempt",
-    )
-    require(old["reviewed_by"] == client.ids["admin"] and old["id"] != current_id,
-            "New identity attempt did not preserve the rejected review")
-    require_notification(client, old["id"], "rejected")
-    print("PASS: missing-file approval blocked, rejection recorded, and retry created")
-
-    if current["status"] == "draft":
-        require(call_rpc(client, "adopter-b", "start_identity_verification")["id"] == current_id,
-                "Draft identity was not reused")
-        file_count = qa_documents(client, current_id)
-        if file_count < 2:
-            expect_rpc_error(
-                client, "adopter-b", "submit_identity_verification", "22023",
-                p_verification_id=current_id,
-            )
-            print("PASS: incomplete identity submission denied")
-        else:
-            print("RESUME: both synthetic files already uploaded")
-        check_identity_images(client, current_id, "draft")
-        current = call_rpc(
-            client, "adopter-b", "submit_identity_verification", p_verification_id=current_id
-        )
-        require(current["status"] == "pending" and current["submitted_at"],
-                "Complete identity was not submitted")
-        require(
-            call_rpc(client, "adopter-b", "submit_identity_verification",
-                     p_verification_id=current_id)["submitted_at"] == current["submitted_at"],
-            "Repeated submission changed the timestamp",
-        )
-    require(current["status"] in ("pending", "approved"), "Unexpected identity state")
-
-    # The owner and admin should see submitted files; other adopters and shelters cannot.
-    check_identity_images(client, current_id, "reviewed")
-    if current["status"] == "pending":
-        require(call_rpc(client, "adopter-b", "start_identity_verification")["id"] == current_id,
-                "Pending verification was not reused")
-    approved = call_rpc(
-        client, "admin", "review_identity_verification", p_verification_id=current_id, p_approved=True
-    )
-    require(approved["status"] == "approved" and approved["reviewed_by"] == client.ids["admin"],
-            "Admin did not approve the verification")
-    require(approved["rejection_reason"] is None, "Approved verification retained a rejection reason")
-    require(
-        call_rpc(client, "admin", "review_identity_verification",
-                 p_verification_id=current_id, p_approved=True)["reviewed_at"] == approved["reviewed_at"],
-        "Repeated approval changed the timestamp",
-    )
-    require(call_rpc(client, "adopter-b", "start_identity_verification")["id"] == current_id,
-            "New approval was not reused")
-    require_notification(client, current_id, "approved")
-    print("PASS: submitted identity approved, reused, and notified exactly once")
-
-    updated = exactly_one(
-        client.rows("adopter-b", "adoption_requests", select="status,verification_id",
-                    id=f"eq.{request['id']}"),
-        "promoted adoption request",
-    )
-    require(updated["status"] == "pending" and updated["verification_id"] == current_id,
-            "Identity approval did not promote the waiting adoption request")
-    history = client.rows(
-        "adopter-b", "adoption_status_history", select="from_status,to_status",
-        request_id=f"eq.{request['id']}",
-    )
-    require(sum(row["from_status"] == "awaiting_verification" and row["to_status"] == "pending"
-                for row in history) == 1, "Expected exactly one identity approval adoption transition")
-    shelter_requests = client.rpc("shelter-a", pet["shelter_id"])
-    visible = exactly_one(
-        [row for row in shelter_requests if row["request_id"] == request["id"]],
-        "newly visible verified shelter request",
-    )
-    require(visible["status"] == "pending", "Shelter cannot see the promoted adoption request")
-    print("PASS: waiting adoption promoted, history recorded, and shelter access granted")
+    shelter = workflow_shelter(client)
+    require(shelter["status"] == "pending", "Run this phase on a pending QA shelter registration")
+    approve_shelter_identity(client, shelter["id"])
+    print("PASS: request-scoped shelter identity approval and document access")
 
 
 def shelter_notifications(client, shelter_id, status):
@@ -283,8 +158,6 @@ def workflow_shelter(client):
 
 
 def check_shelter_workflow(client):
-    identity = call_rpc(client, "shelter-a", "start_identity_verification")
-    require(identity["status"] == "approved", "Shelter representative must have an approved identity")
     shelter = workflow_shelter(client)
     shelter_id = shelter["id"]
     pet_data = {
@@ -329,6 +202,8 @@ def check_shelter_workflow(client):
                 "Repeated resubmission did not reuse the pending registration")
     require(shelter["status"] in ("pending", "approved"), "Unexpected shelter review state")
 
+    if shelter["status"] == "pending":
+        approve_shelter_identity(client, shelter_id)
     approved = call_rpc(client, "admin", "review_shelter", p_shelter_id=shelter_id, p_approved=True)
     require(approved["status"] == "approved" and approved["reviewed_by"] == client.ids["admin"],
             "Shelter approval was not recorded")
@@ -337,8 +212,6 @@ def check_shelter_workflow(client):
             "Repeated shelter approval changed the timestamp")
     require(len(shelter_notifications(client, shelter_id, "approved")) == 1,
             "Expected one shelter approval notification")
-    require(call_rpc(client, "shelter-a", "start_identity_verification")["id"] == identity["id"],
-            "Shelter registration did not reuse the representative's identity")
     print("PASS: shelter review authorization, rejection, resubmission, approval, and notifications")
 
     pets = client.rows("shelter-a", "pets", select="id,listing_status,shelter_id",
@@ -480,6 +353,26 @@ def race_acceptances(client, second_session, first_id, second_id):
     return winner, blocked[0][0]
 
 
+def approve_application_identity(client, role, request_id):
+    attempt = call_rpc(client, role, "start_adoption_identity", p_request_id=request_id)
+    verification_id = attempt["id"]
+    bucket = "identity-documents"
+    paths = upload_identity_images(client, role, verification_id, "qa-adoption")
+    require(call_rpc(client, role, "submit_identity_verification",
+                     p_verification_id=verification_id)["status"] == "pending",
+            "Adoption identity was not submitted")
+    status, content = client.download("shelter-a", bucket, paths[0])
+    require(status == 200 and content == PNG, "Reviewing shelter could not read the submitted image")
+    require(client.download("admin", bucket, paths[0])[0] in (400, 403, 404),
+            "Admin could read an adoption identity image")
+    approved = call_rpc(client, "shelter-a", "review_adoption_identity",
+                        p_request_id=request_id, p_verification_id=verification_id, p_approved=True)
+    require(approved["status"] == "approved", "Shelter did not approve the adoption identity")
+    require(client.download("shelter-a", bucket, paths[0])[0] in (400, 403, 404),
+            "Shelter could still load the identity image after approval")
+    return adoption_row(client, role, request_id)
+
+
 def check_adoption_workflow(client, second_session):
     shelter = workflow_shelter(client)
     require(shelter["status"] == "approved", "Complete the shelter workflow first")
@@ -492,15 +385,15 @@ def check_adoption_workflow(client, second_session):
 
     applicants = {}
     for role, consent in (("adopter-a", True), ("adopter-b", False)):
-        identity = call_rpc(client, role, "start_identity_verification")
-        require(identity["status"] == "approved", f"{role} needs an approved identity")
         request = call_rpc(client, role, "submit_adoption_request",
                            p_pet_id=pet_id, p_home_visit_consented=consent)
-        require(request["status"] == "pending" and request["verification_id"] == identity["id"],
-                f"{role} application did not reuse verified identity")
+        require(request["status"] == "awaiting_verification" and request["verification_id"] is None,
+                f"{role} application skipped request identity review")
         require(bool(request["home_visit_consented_at"]) == consent, f"{role} consent not recorded correctly")
         require(call_rpc(client, role, "submit_adoption_request", p_pet_id=pet_id)["id"] == request["id"],
                 f"{role} retry created a duplicate open request")
+        require(approve_application_identity(client, role, request["id"])["status"] == "pending",
+                f"{role} verified application did not move to pending")
         require_shelter_application_notice(client, request["id"])
         applicants[request["id"]] = role
     first_id, second_id = applicants
@@ -511,7 +404,7 @@ def check_adoption_workflow(client, second_session):
             "Shelter does not see both pending requests")
     expect_rpc_error(client, "shelter-b", "accept_adoption", "42501", p_request_id=first_id)
     expect_rpc_error(client, "adopter-a", "accept_adoption", "42501", p_request_id=first_id)
-    print("PASS: multiple applications, identity reuse, consent, and acceptance authorization")
+    print("PASS: multiple applications, scoped identity review, consent, and acceptance authorization")
 
     winner, loser_id = race_acceptances(client, second_session, first_id, second_id)
     winner_id = winner["id"]
@@ -542,7 +435,8 @@ def check_adoption_workflow(client, second_session):
     print("PASS: cancellation restores availability and preserves waiting applicants")
 
     third = call_rpc(client, "shelter-b", "submit_adoption_request", p_pet_id=pet_id)
-    require(third["status"] == "pending", "Released pet did not accept a new application")
+    require(third["status"] == "awaiting_verification", "Released pet did not accept a new application")
+    approve_application_identity(client, "shelter-b", third["id"])
     require_shelter_application_notice(client, third["id"])
     rejected = call_rpc(client, "shelter-a", "reject_adoption", p_request_id=third["id"])
     require(rejected["status"] == "rejected" and rejected["closed_at"], "Request was not rejected")
@@ -551,8 +445,9 @@ def check_adoption_workflow(client, second_session):
     require_adoption_notification(client, "shelter-b", third["id"], "rejected")
 
     replacement = call_rpc(client, winner_role, "submit_adoption_request", p_pet_id=pet_id)
-    require(replacement["id"] != winner_id and replacement["status"] == "pending",
+    require(replacement["id"] != winner_id and replacement["status"] == "awaiting_verification",
             "Cancelled applicant could not submit a new request")
+    approve_application_identity(client, winner_role, replacement["id"])
     require_shelter_application_notice(client, replacement["id"])
     accepted = call_rpc(client, "shelter-a", "accept_adoption", p_request_id=loser_id)
     check_review_deadline(accepted)
@@ -575,13 +470,14 @@ def check_adoption_workflow(client, second_session):
     require_adoption_notification(client, loser_role, loser_id, "in_progress")
     require_adoption_notification(client, loser_role, loser_id, "completed")
     require_adoption_notification(client, winner_role, replacement["id"], "closed_unavailable")
+    verified = [(None, "awaiting_verification"), ("awaiting_verification", "pending")]
     require_adoption_history(client, winner_role, winner_id,
-                             [(None, "pending"), ("pending", "in_progress"), ("in_progress", "cancelled")])
+                             [*verified, ("pending", "in_progress"), ("in_progress", "cancelled")])
     require_adoption_history(client, loser_role, loser_id,
-                             [(None, "pending"), ("pending", "in_progress"), ("in_progress", "completed")])
-    require_adoption_history(client, "shelter-b", third["id"], [(None, "pending"), ("pending", "rejected")])
+                             [*verified, ("pending", "in_progress"), ("in_progress", "completed")])
+    require_adoption_history(client, "shelter-b", third["id"], [*verified, ("pending", "rejected")])
     require_adoption_history(client, winner_role, replacement["id"],
-                             [(None, "pending"), ("pending", "closed_unavailable")])
+                             [*verified, ("pending", "closed_unavailable")])
     print("PASS: rejection, completion, automatic closure, notifications, and status history")
     print("Synthetic adoption records retained for Flutter testing.")
 

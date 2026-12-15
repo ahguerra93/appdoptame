@@ -30,7 +30,12 @@ Keep schema and policy changes in [versioned migrations](migrations/). Update th
 
 ## 3. Identity and adoption workflows
 
-- [x] Add and deploy [identity and adoption workflow RPCs](migrations/20261210140942_add_identity_and_adoption_workflows.sql). Start or reuse an identity attempt, submit both uploaded images, and approve or reject as an admin. Identity approval promotes waiting adoption requests to pending.
+- [x] Add and deploy [identity and adoption workflow RPCs](migrations/20261210140942_add_identity_and_adoption_workflows.sql), [request-scoped adoption identity review](migrations/20261214200129_scope_identity_reviews_to_adoption_requests.sql) and [request-scoped shelter identity review](migrations/20261214202416_scope_identity_reviews_to_shelter_registrations.sql). A shelter representative reviews the identity for one adoption request. An admin reviews the representative's identity for one shelter registration.
+- [x] Run [request identity checks](tests/adoption_identity_checks.sql) in dev with simulated Storage objects and rolled-back records.
+- [x] Run [shelter identity checks](tests/shelter_identity_checks.sql) in dev with simulated Storage objects and rolled-back records.
+- [ ] Add standalone identity verification when the product enables it. The schema can represent an account-level attempt with both request links empty. Add a dedicated standalone review path and explicit upload and read policies for it. Keep the request-specific paths and shelter permissions in place. Decide separately whether standalone approval satisfies identity checks for a later adoption or shelter registration.
+- [ ] Connect adoption document capture, resubmission and shelter review in Flutter. Run authenticated Storage and app checks with synthetic images.
+- [ ] Connect shelter registration capture and admin document review in Flutter. Run authenticated Storage and app checks with synthetic images.
 - [x] Add admin shelter review, resubmission of rejected shelters, and publishing controls for approved shelter representatives.
 - [x] Add submission and acceptance RPCs. Multiple applicants can apply while a pet is available. Acceptance reserves the pet, starts the 14-day review clock, and records the status change in one transaction. Flutter browsing should use `available_pets`.
 - [x] Add rejection, cancellation and completion RPCs. Existing requests wait during reservation. Cancellation releases the pet; completion marks it adopted and closes remaining requests. No automatic release at the deadline. State changes create in-app notifications and adoption history.
@@ -56,3 +61,23 @@ Keep schema and policy changes in [versioned migrations](migrations/). Update th
 - [x] Refresh Adopter B's retained dev identity fixture by rejecting the old attempt and approving a new attempt with both synthetic image files during hosted workflow testing.
 - [ ] Run the end-to-end adopter, shelter representative, and admin flows against dev.
 - [ ] After Flutter testing, remove temporary QA Storage files, run [cleanup_access_test.sql](test-data/cleanup_access_test.sql), and verify that the five QA Auth accounts and seeded database records are removed.
+
+## 5. Google sign-in
+
+Offer self-service registration through Google browser OAuth on Android and iOS in `appdoptame_dev`. Defer Sign in with Apple until the Apple Developer account is ready.
+
+1. [x] **Google Auth Platform.** The dev Web application OAuth client was created. Its downloaded credentials list `https://uaiqnxrokvqegmuczjrr.supabase.co/auth/v1/callback` as an authorized redirect URI. The Flutter sign-in test will verify consent for `openid`, `email`, and `profile`. [Google provider setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)
+2. [x] **Supabase dev configuration.** Keep new signups enabled so first-time Google users can create an Appdóptame account.
+   - [x] Verified Google is enabled with nonce checks and the email requirement in place.
+   - [x] Added and verified the exact `com.ahg.appdoptame://auth/callback` redirect in dev. [Redirect URL configuration](https://supabase.com/docs/guides/auth/redirect-urls)
+3. [x] **Flutter integration.** The Google button opens browser OAuth with PKCE. Android and iOS register the return URL. The existing `SessionCubit` prepares the profile with a duplicate-safe insert before GoRouter opens Inicio. Retry preserves the authenticated session and existing profile data. Collect additional details when a workflow needs them.
+4. [ ] **Dev acceptance.** Test first-time and returning users, cancellation and retry, cold and warm OAuth callbacks, session restoration, and sign-out on both platforms. Verify eligible same-email accounts retain their user UUID, favorites, and access. Verify a new user with a verified Google email reaches Inicio without an additional email confirmation, gets exactly one profile even after retrying, and can save a favorite. [Identity linking](https://supabase.com/docs/guides/auth/auth-identity-linking)
+   - [x] Verified the dev authorize endpoint redirects to Google with the project's HTTPS callback. Automated Flutter coverage exercises PKCE, cancellation and retry, and profile preparation before Inicio.
+   - [x] Verified that synthetic return links target the installed iOS and Android builds with the app running and from a cold start. A live Google QA account is still needed to verify sign-up, favorites, and identity linking in dev.
+5. [x] **Email and password registration policy.** Keep **Confirm email** enabled so users confirm ownership of addresses they enter at sign-up. The hosted dev project already has this setting enabled. Google sign-in proceeds directly when the provider supplies a verified email and Supabase establishes a session. [Supabase Auth settings](https://supabase.com/docs/guides/auth/general-configuration)
+6. [ ] **Production release.** Configure production OAuth credentials and redirects, address Google branding, and implement the store account deletion requirements for in-app registration. Resolve Apple's equivalent login requirement before releasing Google sign-in on iOS. [Google production readiness](https://developers.google.com/identity/protocols/oauth2/production-readiness/overview) · [Apple App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) · [Google Play account deletion](https://support.google.com/googleplay/android-developer/answer/13327111)
+
+### Deferred Apple sign-in
+
+- [ ] Once Apple Developer access is ready, enable Sign in with Apple on the primary App ID `com.ahg.appdoptame`, add the bundle ID to the Supabase Apple provider, and add the native iOS entitlement and nonce-validated token exchange. Test Hide My Email during first-time and returning sign-ins. [Supabase Apple setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-apple)
+- [ ] For Android browser OAuth, confirm the App Store prerequisite, create a dev Services ID, register the Supabase dev domain and HTTPS callback, and configure the Services ID first in the Apple provider's client ID list. Generate the OAuth client secret and rotate it before expiry. [Apple web prerequisites](https://developer.apple.com/documentation/signinwithapple/configuring-your-environment-for-sign-in-with-apple)

@@ -24,7 +24,6 @@ const _account = AuthAccount(id: 'qa', email: 'qa@example.test');
 const _otherAccount = AuthAccount(id: 'other', email: 'other@example.test');
 const _shelterSwitch = 'Cambiar a la vista de refugio';
 const _adminSwitch = 'Cambiar a la vista de administración';
-const _notice = 'Datos de ejemplo. Acciones simuladas.';
 
 void main() {
   for (final (label, access) in [
@@ -66,13 +65,32 @@ void main() {
           canManageShelters,
           'La ficha del perro no está disponible.',
         ),
-        ('${AppRoutes.adminShelters}/unknown', isAdmin, _notice),
-        (AppRoutes.adminAdoptions, isAdmin, _notice),
+        (
+          '${AppRoutes.adminShelters}/unknown',
+          isAdmin,
+          'Esta solicitud ya no está disponible.',
+        ),
       ]) {
         router.go(path);
         await tester.pumpAndSettle();
         expect(_path(router), allowed ? path : AppRoutes.home);
         expect(find.text(content), allowed ? findsWidgets : findsNothing);
+      }
+
+      for (final path in [
+        '/administracion/adopciones',
+        '/administracion/adopciones/yali',
+      ]) {
+        router.go(path);
+        await tester.pumpAndSettle();
+        expect(
+          _path(router),
+          isAdmin ? AppRoutes.adminShelters : AppRoutes.home,
+        );
+        expect(
+          find.text('Refugio Huellas'),
+          isAdmin ? findsOneWidget : findsNothing,
+        );
       }
 
       final onboarding = '${AppRoutes.home}/${AppRoutes.shelter}';
@@ -174,7 +192,7 @@ void main() {
       pending.complete(_both);
       await tester.pumpAndSettle();
 
-      router.go(AppRoutes.adminAdoptions);
+      router.go(AppRoutes.adminShelters);
       await tester.pumpAndSettle();
       expect(_path(router), AppRoutes.home);
       await _openHomeDrawer(tester);

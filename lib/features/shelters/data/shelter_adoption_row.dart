@@ -1,20 +1,10 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../../../common/data/adoption_status_wire.dart';
+import '../../../common/domain/adoption_status.dart';
 import '../domain/shelter_adoption.dart';
 
 part 'shelter_adoption_row.freezed.dart';
-
-extension ShelterAdoptionStatusWire on ShelterAdoptionStatus {
-  String get wireName => switch (this) {
-    ShelterAdoptionStatus.awaitingVerification => 'awaiting_verification',
-    ShelterAdoptionStatus.pending => 'pending',
-    ShelterAdoptionStatus.inProgress => 'in_progress',
-    ShelterAdoptionStatus.completed => 'completed',
-    ShelterAdoptionStatus.rejected => 'rejected',
-    ShelterAdoptionStatus.cancelled => 'cancelled',
-    ShelterAdoptionStatus.closedUnavailable => 'closed_unavailable',
-  };
-}
 
 @Freezed(toStringOverride: false)
 abstract class ShelterAdoptionRow with _$ShelterAdoptionRow {
@@ -23,7 +13,7 @@ abstract class ShelterAdoptionRow with _$ShelterAdoptionRow {
   const factory ShelterAdoptionRow({
     required String requestId,
     required String petId,
-    required ShelterAdoptionStatus status,
+    required AdoptionStatus status,
     required String applicantName,
     String? applicantPhone,
     String? applicantCity,
@@ -49,10 +39,7 @@ abstract class ShelterAdoptionRow with _$ShelterAdoptionRow {
       return ShelterAdoptionRow(
         requestId: requestId,
         petId: petId,
-        status: ShelterAdoptionStatus.values.firstWhere(
-          (value) => value.wireName == status,
-          orElse: () => throw const FormatException('Unknown adoption status'),
-        ),
+        status: AdoptionStatusWire.parse(status),
         applicantName: [firstName, firstSurname, secondSurname].nonNulls
             .map((part) => part.trim())
             .where((part) => part.isNotEmpty)

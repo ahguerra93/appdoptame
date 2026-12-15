@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../common/domain/adoption_status.dart';
 import '../../domain/shelter_adoption.dart';
 import '../../domain/shelter_adoption_repository.dart';
 import '../../domain/shelter_adoption_use_cases.dart';
@@ -88,8 +89,8 @@ final class ShelterAdoptionDetailCubit
     }
     final expectedStatus = switch (decision) {
       ShelterAdoptionDecision.approve ||
-      ShelterAdoptionDecision.reject => ShelterAdoptionStatus.pending,
-      ShelterAdoptionDecision.complete => ShelterAdoptionStatus.inProgress,
+      ShelterAdoptionDecision.reject => AdoptionStatus.pending,
+      ShelterAdoptionDecision.complete => AdoptionStatus.inProgress,
     };
     if (adoption.status != expectedStatus) return;
     emit(

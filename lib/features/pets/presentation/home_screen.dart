@@ -7,12 +7,15 @@ import '../../../app_colors.dart';
 import '../../../app_text_styles.dart';
 import '../../../common/app_dimens.dart';
 import '../../../common/widgets/blue_section_header.dart';
+import '../../../common/widgets/signed_pet_photo.dart';
 import '../../../config/routing/router.dart';
 import '../../../di/di.dart';
 import '../../auth/presentation/cubit/session_cubit.dart';
 import '../../shelters/presentation/cubit/shelter_directory_cubit.dart';
+import '../domain/pet_catalog_repository.dart';
+import 'cubit/recent_pets_cubit.dart';
+import 'pet_attribute_labels.dart';
 import 'preview_card.dart';
-import 'preview_pets.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -92,23 +95,7 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: AppDimens.space32),
-                    _HomeCarousel(
-                      title: 'Recién llegados',
-                      scrollKey: const PageStorageKey('homeRecentPets'),
-                      cards: [
-                        for (final pet in previewPets)
-                          _HomePreviewCard(
-                            title: pet.name,
-                            subtitle: pet.age,
-                            artwork: Image.asset(
-                              pet.imageAsset,
-                              fit: BoxFit.cover,
-                              alignment: const Alignment(0, -0.5),
-                              excludeFromSemantics: true,
-                            ),
-                          ),
-                      ],
-                    ),
+                    const _HomeRecentPets(),
                     const SizedBox(height: AppDimens.space24),
                     const _HomeShelters(),
                   ],
@@ -118,6 +105,94 @@ class HomeScreen extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _HomeRecentPets extends StatelessWidget {
+  const _HomeRecentPets();
+
+  @override
+  Widget build(BuildContext context) {
+    final accountId = context.select(
+      (SessionCubit cubit) => switch (cubit.state) {
+        SessionSignedIn(:final account, signingOut: false) => account.id,
+        _ => null,
+      },
+    );
+    if (accountId == null) return const SizedBox.shrink();
+
+    return BlocProvider(
+      key: ValueKey(accountId),
+      create: (_) => getIt<RecentPetsCubit>(param1: accountId)..refresh(),
+      child: _HomeRecentPetsCarousel(
+        key: PageStorageKey(accountId),
+        accountId: accountId,
+      ),
+    );
+  }
+}
+
+class _HomeRecentPetsCarousel extends StatelessWidget {
+  const _HomeRecentPetsCarousel({required this.accountId, super.key});
+
+  final String accountId;
+
+  Future<void> _openPet(BuildContext context, String petId) async {
+    final cubit = context.read<RecentPetsCubit>();
+    await context.pushNamed(
+      AppRoutes.petDetailName,
+      pathParameters: {AppRoutes.petId: petId},
+    );
+    if (context.mounted) await cubit.refresh();
+  }
+
+  Widget? _status(BuildContext context, RecentPetsState state) =>
+      switch (state) {
+        RecentPetsLoading() => const CircularProgressIndicator(
+          semanticsLabel: 'Cargando recién llegados',
+        ),
+        RecentPetsFailed(:final failure) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              failure == PetCatalogFailure.session
+                  ? 'Tu sesión ha vencido. Vuelve a iniciar sesión.'
+                  : 'No se pudieron cargar los recién llegados.',
+            ),
+            TextButton(
+              onPressed: context.read<RecentPetsCubit>().refresh,
+              child: const Text('Reintentar'),
+            ),
+          ],
+        ),
+        RecentPetsLoaded(:final pets) when pets.isEmpty => const Text(
+          'No hay recién llegados disponibles.',
+        ),
+        RecentPetsLoaded() => null,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<RecentPetsCubit>().state;
+    return _HomeCarousel(
+      title: 'Recién llegados',
+      scrollKey: const PageStorageKey('homeRecentPets'),
+      cards: [
+        for (final pet in state.pets)
+          _HomePreviewCard(
+            key: ValueKey(pet.id),
+            title: pet.name,
+            subtitle: petAgeLabels[pet.age]!,
+            artwork: SignedPetPhoto(
+              accountId: accountId,
+              url: pet.cover?.url,
+              expiresAt: pet.cover?.expiresAt,
+            ),
+            onTap: () => _openPet(context, pet.id),
+          ),
+      ],
+      status: _status(context, state),
     );
   }
 }
@@ -437,12 +512,7 @@ class _HomeCarousel extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppDimens.space8),
-        if (status case final status?)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-            child: status,
-          )
-        else
+        if (cards.isNotEmpty)
           LayoutBuilder(
             builder: (context, constraints) {
               final cardWidth = (constraints.maxWidth * 0.53).clamp(0.0, 220.0);
@@ -465,6 +535,11 @@ class _HomeCarousel extends StatelessWidget {
               );
             },
           ),
+        if (status case final status?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: status,
+          ),
       ],
     );
   }
@@ -475,21 +550,26 @@ class _HomePreviewCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.artwork,
+    this.onTap,
     super.key,
   });
 
   final String title;
   final String subtitle;
   final Widget artwork;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => PreviewCardSurface(
-    child: Column(
+  Widget build(BuildContext context) {
+    final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AspectRatio(aspectRatio: 1.2, child: artwork),
         PreviewCardCaption(title: title, subtitle: subtitle),
       ],
-    ),
-  );
+    );
+    return PreviewCardSurface(
+      child: onTap == null ? content : InkWell(onTap: onTap, child: content),
+    );
+  }
 }

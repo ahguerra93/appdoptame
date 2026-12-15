@@ -1,9 +1,12 @@
 import 'dart:async';
 
+import 'package:appdoptame/common/domain/adoption_status.dart';
 import 'package:appdoptame/common/widgets/app_tab_bar.dart';
 import 'package:appdoptame/common/widgets/blue_section_header.dart';
 import 'package:appdoptame/config/routing/router.dart';
 import 'package:appdoptame/features/auth/domain/auth_account.dart';
+import 'package:appdoptame/features/pets/domain/pet_catalog.dart';
+import 'package:appdoptame/features/pets/domain/pet_catalog_repository.dart';
 import 'package:appdoptame/features/shelters/domain/shelter_adoption.dart';
 import 'package:appdoptame/features/shelters/domain/shelter_adoption_repository.dart';
 import 'package:appdoptame/features/shelters/domain/shelter_inventory.dart';
@@ -13,6 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_auth.dart';
+import 'support/fake_pet_catalog.dart';
 import 'support/fake_shelter_adoptions.dart';
 
 import 'package:go_router/go_router.dart';
@@ -54,26 +58,26 @@ final _adoptions = [
     applicantName: 'Lucía Méndez',
     applicantPhone: '+591 000 00001',
     applicantCity: 'La Paz',
-    status: ShelterAdoptionStatus.pending,
+    status: AdoptionStatus.pending,
   ),
   const ShelterAdoption(
     id: 'Croqueta-request',
     petName: 'Croqueta',
     applicantName: 'Diego Ramos',
-    status: ShelterAdoptionStatus.pending,
+    status: AdoptionStatus.pending,
   ),
   const ShelterAdoption(
     id: 'Luna-request',
     petName: 'Luna',
     applicantName: 'Ana Flores',
-    status: ShelterAdoptionStatus.pending,
+    status: AdoptionStatus.pending,
   ),
   ShelterAdoption(
     id: 'Coco-request',
     petName: 'Coco',
     applicantName: 'Martín Vargas',
     applicantPhone: '+591 000 00004',
-    status: ShelterAdoptionStatus.inProgress,
+    status: AdoptionStatus.inProgress,
     reviewDueAt: DateTime(2026, 12, 27, 12),
   ),
 ];
@@ -184,10 +188,21 @@ void main() {
   testWidgets('Shelter and adopter views retain state across switches', (
     tester,
   ) async {
+    final removedFavorites = <String>{};
     final router = await _open(
       tester,
       AppRoutes.shelterDogs,
       size: const Size(390, 540),
+      catalog: FakePetCatalogRepository(
+        onLoadFavorites: (_, _) async => FavoritePetsPage(
+          entries: [
+            for (final pet in fakeCatalogPets.skip(1).take(2))
+              if (!removedFavorites.contains(pet.id)) savedCatalogPet(pet),
+          ],
+          hasMore: false,
+        ),
+        onSetFavorite: (_, petId, _) async => removedFavorites.add(petId),
+      ),
     );
     final inventory = find.byKey(const PageStorageKey('shelterInventory'));
     final scrollable = find.descendant(
@@ -238,7 +253,7 @@ void main() {
     final repository = FakeShelterAdoptionRepository(adoptions: _adoptions);
     repository.onDecision = (id, decision) async {
       repository.adoptions[id] = repository.adoptions[id]!.copyWith(
-        status: ShelterAdoptionStatus.inProgress,
+        status: AdoptionStatus.inProgress,
       );
       throw const ShelterAdoptionConflict();
     };
@@ -607,6 +622,7 @@ Future<GoRouter> _open(
   double textScale = 1,
   FakeAuthRepository? auth,
   ShelterAdoptionRepository? adoptions,
+  PetCatalogRepository? catalog,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -619,6 +635,7 @@ Future<GoRouter> _open(
     tester,
     initialLocation: location,
     auth: auth,
+    catalogRepository: catalog,
     adoptionRepository:
         adoptions ?? FakeShelterAdoptionRepository(adoptions: _adoptions),
     inventoryRepository: FakeShelterInventoryRepository(

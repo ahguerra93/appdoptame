@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ShelterAdoption {
 
- String get id; String get petName; ShelterAdoptionStatus get status; String get applicantName; String? get applicantPhone; String? get applicantCity; DateTime? get reviewDueAt;
+ String get id; String get petName; AdoptionStatus get status; String get applicantName; String? get applicantPhone; String? get applicantCity; DateTime? get reviewDueAt;
 /// Create a copy of ShelterAdoption
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -46,7 +46,7 @@ abstract mixin class $ShelterAdoptionCopyWith<$Res>  {
   factory $ShelterAdoptionCopyWith(ShelterAdoption value, $Res Function(ShelterAdoption) _then) = _$ShelterAdoptionCopyWithImpl;
 @useResult
 $Res call({
- String id, String petName, ShelterAdoptionStatus status, String applicantName, String? applicantPhone, String? applicantCity, DateTime? reviewDueAt
+ String id, String petName, AdoptionStatus status, String applicantName, String? applicantPhone, String? applicantCity, DateTime? reviewDueAt
 });
 
 
@@ -68,7 +68,7 @@ class _$ShelterAdoptionCopyWithImpl<$Res>
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,petName: null == petName ? _self.petName : petName // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as ShelterAdoptionStatus,applicantName: null == applicantName ? _self.applicantName : applicantName // ignore: cast_nullable_to_non_nullable
+as AdoptionStatus,applicantName: null == applicantName ? _self.applicantName : applicantName // ignore: cast_nullable_to_non_nullable
 as String,applicantPhone: freezed == applicantPhone ? _self.applicantPhone : applicantPhone // ignore: cast_nullable_to_non_nullable
 as String?,applicantCity: freezed == applicantCity ? _self.applicantCity : applicantCity // ignore: cast_nullable_to_non_nullable
 as String?,reviewDueAt: freezed == reviewDueAt ? _self.reviewDueAt : reviewDueAt // ignore: cast_nullable_to_non_nullable
@@ -157,7 +157,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String petName,  ShelterAdoptionStatus status,  String applicantName,  String? applicantPhone,  String? applicantCity,  DateTime? reviewDueAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String petName,  AdoptionStatus status,  String applicantName,  String? applicantPhone,  String? applicantCity,  DateTime? reviewDueAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ShelterAdoption() when $default != null:
 return $default(_that.id,_that.petName,_that.status,_that.applicantName,_that.applicantPhone,_that.applicantCity,_that.reviewDueAt);case _:
@@ -178,7 +178,7 @@ return $default(_that.id,_that.petName,_that.status,_that.applicantName,_that.ap
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String petName,  ShelterAdoptionStatus status,  String applicantName,  String? applicantPhone,  String? applicantCity,  DateTime? reviewDueAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String petName,  AdoptionStatus status,  String applicantName,  String? applicantPhone,  String? applicantCity,  DateTime? reviewDueAt)  $default,) {final _that = this;
 switch (_that) {
 case _ShelterAdoption():
 return $default(_that.id,_that.petName,_that.status,_that.applicantName,_that.applicantPhone,_that.applicantCity,_that.reviewDueAt);case _:
@@ -198,7 +198,7 @@ return $default(_that.id,_that.petName,_that.status,_that.applicantName,_that.ap
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String petName,  ShelterAdoptionStatus status,  String applicantName,  String? applicantPhone,  String? applicantCity,  DateTime? reviewDueAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String petName,  AdoptionStatus status,  String applicantName,  String? applicantPhone,  String? applicantCity,  DateTime? reviewDueAt)?  $default,) {final _that = this;
 switch (_that) {
 case _ShelterAdoption() when $default != null:
 return $default(_that.id,_that.petName,_that.status,_that.applicantName,_that.applicantPhone,_that.applicantCity,_that.reviewDueAt);case _:
@@ -218,7 +218,7 @@ class _ShelterAdoption implements ShelterAdoption {
 
 @override final  String id;
 @override final  String petName;
-@override final  ShelterAdoptionStatus status;
+@override final  AdoptionStatus status;
 @override final  String applicantName;
 @override final  String? applicantPhone;
 @override final  String? applicantCity;
@@ -252,7 +252,7 @@ abstract mixin class _$ShelterAdoptionCopyWith<$Res> implements $ShelterAdoption
   factory _$ShelterAdoptionCopyWith(_ShelterAdoption value, $Res Function(_ShelterAdoption) _then) = __$ShelterAdoptionCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String petName, ShelterAdoptionStatus status, String applicantName, String? applicantPhone, String? applicantCity, DateTime? reviewDueAt
+ String id, String petName, AdoptionStatus status, String applicantName, String? applicantPhone, String? applicantCity, DateTime? reviewDueAt
 });
 
 
@@ -274,7 +274,7 @@ class __$ShelterAdoptionCopyWithImpl<$Res>
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,petName: null == petName ? _self.petName : petName // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as ShelterAdoptionStatus,applicantName: null == applicantName ? _self.applicantName : applicantName // ignore: cast_nullable_to_non_nullable
+as AdoptionStatus,applicantName: null == applicantName ? _self.applicantName : applicantName // ignore: cast_nullable_to_non_nullable
 as String,applicantPhone: freezed == applicantPhone ? _self.applicantPhone : applicantPhone // ignore: cast_nullable_to_non_nullable
 as String?,applicantCity: freezed == applicantCity ? _self.applicantCity : applicantCity // ignore: cast_nullable_to_non_nullable
 as String?,reviewDueAt: freezed == reviewDueAt ? _self.reviewDueAt : reviewDueAt // ignore: cast_nullable_to_non_nullable

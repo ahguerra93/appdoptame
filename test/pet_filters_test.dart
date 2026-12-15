@@ -1,17 +1,28 @@
 import 'package:appdoptame/app_theme.dart';
 import 'package:appdoptame/config/routing/router.dart';
 import 'package:appdoptame/features/pets/domain/pet_attributes.dart';
+import 'package:appdoptame/features/pets/domain/pet_catalog.dart';
+import 'package:appdoptame/features/pets/domain/pet_catalog_filters.dart';
 import 'package:appdoptame/features/pets/presentation/pet_filters_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_auth.dart';
+import 'support/fake_pet_catalog.dart';
 
 void main() {
-  testWidgets('applying filters remembers choices without changing the pets', (
+  testWidgets('applying filters reloads pets and remembers choices', (
     tester,
   ) async {
-    await _pumpDashboard(tester, size: const Size(390, 740));
+    final catalog = FakePetCatalogRepository(
+      onLoad: (_, filters) async => PetCatalogPage(
+        pets: filters == const PetFilterSelection()
+            ? [catalogBimba]
+            : [fakeCatalogPets[1]],
+        hasMore: false,
+      ),
+    );
+    await _pumpDashboard(tester, size: const Size(390, 740), catalog: catalog);
     expect(find.text('Bimba'), findsOneWidget);
 
     final filters = find.byTooltip('Filtros');
@@ -86,18 +97,23 @@ void main() {
     await tester.tap(otherPets);
     await tester.pumpAndSettle();
     expect(tester.widget<FilterChip>(otherPets).selected, isTrue);
-    expect(tester.widget<FilterChip>(people).selected, isFalse);
-    await _reveal(tester, people);
-    await tester.tap(people);
-    await tester.pumpAndSettle();
-    expect(tester.widget<FilterChip>(otherPets).selected, isTrue);
-    expect(tester.widget<FilterChip>(people).selected, isTrue);
+    expect(people, findsNothing);
     expect(find.text('Personalidad:'), findsNothing);
 
     await _reveal(tester, apply);
     await tester.tap(apply);
     await tester.pumpAndSettle();
-    expect(find.text('Bimba'), findsOneWidget);
+    expect(find.text('Yali'), findsOneWidget);
+
+    expect(catalog.pages.map((request) => request.page), [0, 0]);
+    expect(
+      catalog.pages.last.filters,
+      const PetFilterSelection(
+        sex: PetSex.female,
+        ages: {PetAge.senior},
+        goodWithOtherPets: true,
+      ),
+    );
 
     await tester.tap(filters);
     await tester.pumpAndSettle();
@@ -107,7 +123,6 @@ void main() {
     await tester.tap(senior);
     await tester.scrollUntilVisible(otherPets, 160, scrollable: form);
     expect(tester.widget<FilterChip>(otherPets).selected, isTrue);
-    expect(tester.widget<FilterChip>(people).selected, isTrue);
     await _reveal(tester, otherPets);
     await tester.tap(otherPets);
     expect(back.hitTestable(), findsOneWidget);
@@ -121,7 +136,7 @@ void main() {
     expect(_sexSelection(tester), {PetSex.male});
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Bimba'), findsOneWidget);
+    expect(find.text('Yali'), findsOneWidget);
 
     await tester.tap(filters);
     await tester.pumpAndSettle();
@@ -130,7 +145,7 @@ void main() {
     expect(tester.widget<FilterChip>(senior).selected, isTrue);
     await tester.scrollUntilVisible(otherPets, 160, scrollable: form);
     expect(tester.widget<FilterChip>(otherPets).selected, isTrue);
-    expect(tester.widget<FilterChip>(people).selected, isTrue);
+    expect(catalog.pages, hasLength(2));
     expect(tester.takeException(), isNull);
   });
 
@@ -158,7 +173,6 @@ void main() {
         'Vacunas al día',
         'Datos adicionales',
         'Sociable con otras mascotas',
-        'Sociable con personas',
         'Explorar huellitas',
       ]) {
         final option = find.text(label);
@@ -187,6 +201,7 @@ Future<void> _pumpDashboard(
   WidgetTester tester, {
   required Size size,
   ThemeData? theme,
+  FakePetCatalogRepository? catalog,
   double textScale = 1,
   String initialLocation = AppRoutes.pets,
 }) async {
@@ -200,6 +215,7 @@ Future<void> _pumpDashboard(
   await pumpSignedInApp(
     tester,
     initialLocation: initialLocation,
+    catalogRepository: catalog,
     theme: theme ?? AppTheme.light,
     builder: (context, child) => MediaQuery.withClampedTextScaling(
       minScaleFactor: textScale,

@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../common/data/adoption_status_wire.dart';
+import '../../../common/domain/adoption_status.dart';
 import '../domain/shelter_adoption.dart';
 import '../domain/shelter_adoption_repository.dart';
 import 'approved_shelter_lookup.dart';
@@ -30,12 +32,12 @@ final class SupabaseShelterAdoptionRepository
       final query = _requests(shelterId);
       final filtered = switch (filter) {
         ShelterAdoptionFilter.active => query.inFilter('status', [
-          ShelterAdoptionStatus.pending.wireName,
-          ShelterAdoptionStatus.inProgress.wireName,
+          AdoptionStatus.pending.wireName,
+          AdoptionStatus.inProgress.wireName,
         ]),
         ShelterAdoptionFilter.inProgress => query.eq(
           'status',
-          ShelterAdoptionStatus.inProgress.wireName,
+          AdoptionStatus.inProgress.wireName,
         ),
       };
       final response = await filtered

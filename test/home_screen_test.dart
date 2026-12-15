@@ -2,12 +2,16 @@ import 'dart:async';
 
 import 'package:appdoptame/config/routing/router.dart';
 import 'package:appdoptame/features/auth/domain/auth_account.dart';
+import 'package:appdoptame/features/pets/domain/pet_catalog.dart';
+import 'package:appdoptame/features/pets/domain/pet_catalog_repository.dart';
+import 'package:appdoptame/features/pets/presentation/catalog_pet_detail_screen.dart';
 import 'package:appdoptame/features/pets/presentation/preview_card.dart';
 import 'package:appdoptame/features/shelters/domain/shelter_directory_entry.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_auth.dart';
+import 'support/fake_pet_catalog.dart';
 
 const _shelters = [
   ShelterDirectoryEntry(id: '1', name: 'Refugio Andino', city: 'La Paz'),
@@ -16,6 +20,148 @@ const _shelters = [
 ];
 
 void main() {
+  testWidgets(
+    'Recién llegados shows loading, retry, and empty states locally',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 1100));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final firstLoad = Completer<List<CatalogPet>>();
+      var loads = 0;
+      final catalog = FakePetCatalogRepository(
+        onLoadRecent: (_) => ++loads == 1 ? firstLoad.future : Future.value([]),
+      );
+      await pumpSignedInApp(
+        tester,
+        initialLocation: AppRoutes.home,
+        catalogRepository: catalog,
+        directoryRepository: FakeShelterDirectoryRepository(
+          () async => _shelters,
+        ),
+        settle: false,
+      );
+      await tester.pump();
+      expect(find.bySemanticsLabel('Cargando recién llegados'), findsOneWidget);
+      expect(find.text(_shelters.first.name), findsOneWidget);
+
+      firstLoad.completeError(PetCatalogFailure.retryable);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('No se pudieron cargar los recién llegados.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Reintentar'));
+      await tester.pumpAndSettle();
+
+      expect(loads, 2);
+      expect(find.text('No hay recién llegados disponibles.'), findsOneWidget);
+      expect(find.text(_shelters.first.name), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Recién llegados opens live details and retries refresh locally',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 1100));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final refresh = Completer<List<CatalogPet>>();
+      var loads = 0;
+      final catalog = FakePetCatalogRepository(
+        onLoadRecent: (_) => switch (++loads) {
+          1 => Future.value([catalogBimba]),
+          2 => refresh.future,
+          _ => Future.value([]),
+        },
+      );
+      await pumpSignedInApp(
+        tester,
+        initialLocation: AppRoutes.home,
+        catalogRepository: catalog,
+      );
+      expect(find.text('Adulto'), findsOneWidget);
+      await tester.tap(find.text(catalogBimba.name));
+      await tester.pumpAndSettle();
+      expect(find.byType(CatalogPetDetailScreen), findsOneWidget);
+      expect(catalog.details, [catalogBimba.id]);
+
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+      expect(loads, 2);
+      expect(find.text(catalogBimba.name), findsOneWidget);
+
+      refresh.completeError(PetCatalogFailure.retryable);
+      await tester.pumpAndSettle();
+      expect(find.text(catalogBimba.name), findsOneWidget);
+      await tester.tap(find.text('Reintentar'));
+      await tester.pumpAndSettle();
+      expect(find.text(catalogBimba.name), findsNothing);
+      expect(find.text('No hay recién llegados disponibles.'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Recién llegados discards results for the previous account', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1100));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final firstLoad = Completer<List<CatalogPet>>();
+    final auth = FakeAuthRepository.signedIn();
+    final catalog = FakePetCatalogRepository(
+      onLoadRecent: (account) => account == FakeAuthRepository.testAccount.id
+          ? firstLoad.future
+          : Future.value([fakeCatalogPets.last]),
+    );
+    await pumpSignedInApp(
+      tester,
+      initialLocation: AppRoutes.home,
+      auth: auth,
+      catalogRepository: catalog,
+      settle: false,
+    );
+    await tester.pump();
+    expect(catalog.recentAccounts, [FakeAuthRepository.testAccount.id]);
+
+    auth.setAccount(const AuthAccount(id: 'next', email: 'next@example.test'));
+    await tester.pumpAndSettle();
+    expect(catalog.recentAccounts, [FakeAuthRepository.testAccount.id, 'next']);
+    expect(find.text(fakeCatalogPets.last.name), findsOneWidget);
+
+    firstLoad.complete([catalogBimba]);
+    await tester.pumpAndSettle();
+    expect(find.text(catalogBimba.name), findsNothing);
+    expect(find.text(fakeCatalogPets.last.name), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Recién llegados reloads when a signed cover expires', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1100));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const lifetime = Duration(minutes: 1);
+    final withCover = catalogBimba.copyWith(
+      cover: CatalogPetPhoto(
+        url: Uri.parse('https://example.test/cover.png?token=example'),
+        expiresAt: DateTime.now().toUtc().add(lifetime),
+      ),
+    );
+    var loads = 0;
+    final catalog = FakePetCatalogRepository(
+      onLoadRecent: (_) async => ++loads == 1 ? [withCover] : [catalogBimba],
+    );
+    await pumpSignedInApp(
+      tester,
+      initialLocation: AppRoutes.home,
+      catalogRepository: catalog,
+    );
+    expect(loads, 1);
+    expect(find.text(catalogBimba.name), findsOneWidget);
+
+    await tester.pump(lifetime);
+    await tester.pumpAndSettle();
+    expect(loads, 2);
+    expect(find.text(catalogBimba.name), findsOneWidget);
+  });
+
   testWidgets('Refugios shows loading, retry, and empty states locally', (
     tester,
   ) async {

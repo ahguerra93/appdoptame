@@ -3,12 +3,27 @@ import 'dart:async';
 import 'package:appdoptame/app_theme.dart';
 import 'package:appdoptame/config/routing/router.dart';
 import 'package:appdoptame/di/di.dart';
+import 'package:appdoptame/features/admin/domain/admin_shelter_repository.dart';
+import 'package:appdoptame/features/admin/domain/admin_shelter_use_cases.dart';
+import 'package:appdoptame/features/admin/presentation/cubit/admin_shelter_detail_cubit.dart';
+import 'package:appdoptame/features/admin/presentation/cubit/admin_shelter_list_cubit.dart';
 import 'package:appdoptame/features/auth/domain/account_access.dart';
 import 'package:appdoptame/features/auth/domain/auth_account.dart';
 import 'package:appdoptame/features/auth/domain/auth_repository.dart';
 import 'package:appdoptame/features/auth/domain/auth_use_cases.dart';
 import 'package:appdoptame/features/auth/presentation/cubit/login_cubit.dart';
+import 'package:appdoptame/features/auth/presentation/cubit/registration_cubit.dart';
 import 'package:appdoptame/features/auth/presentation/cubit/session_cubit.dart';
+import 'package:appdoptame/features/pets/domain/adopter_adoption_repository.dart';
+import 'package:appdoptame/features/pets/domain/load_active_adoption_requests.dart';
+import 'package:appdoptame/features/pets/domain/pet_catalog_repository.dart';
+import 'package:appdoptame/features/pets/domain/pet_catalog_use_cases.dart';
+import 'package:appdoptame/features/pets/presentation/cubit/adopter_adoptions_cubit.dart';
+import 'package:appdoptame/features/pets/presentation/cubit/catalog_pet_detail_cubit.dart';
+import 'package:appdoptame/features/pets/presentation/cubit/favorite_pets_cubit.dart';
+import 'package:appdoptame/features/pets/presentation/cubit/pet_catalog_cubit.dart';
+import 'package:appdoptame/features/pets/presentation/cubit/pet_favorite_actions_cubit.dart';
+import 'package:appdoptame/features/pets/presentation/cubit/recent_pets_cubit.dart';
 import 'package:appdoptame/features/shelters/domain/create_pet_use_case.dart';
 import 'package:appdoptame/features/shelters/domain/load_shelter_directory.dart';
 import 'package:appdoptame/features/shelters/domain/load_shelter_inventory.dart';
@@ -32,6 +47,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import 'fake_admin_shelters.dart';
+import 'fake_adopter_adoptions.dart';
+import 'fake_pet_catalog.dart';
 import 'fake_pet_creation.dart';
 import 'fake_shelter_adoptions.dart';
 
@@ -54,17 +72,23 @@ class FakeAuthRepository implements AuthRepository {
 
   final bool deferInitialSession;
   final _changes = StreamController<AuthAccount?>.broadcast();
+  final _googleIssues = StreamController<GoogleSignInIssue>.broadcast();
   AuthAccount? _account;
   Future<AuthAccount> Function(String email, String password)? authenticate;
+  Future<void> Function()? openGoogle;
+  Future<AuthAccount?> Function(String email, String password)? register;
+  Future<void> Function(String accountId)? prepareProfile;
   Future<AccountAccess> Function(AuthAccount?)? checkAccess;
   AuthFailure? signOutFailure;
   int signOutCalls = 0;
 
   MyApp buildApp({
+    PetCatalogRepository? catalogRepository,
     ShelterInventoryRepository? inventoryRepository,
     ShelterAdoptionRepository? adoptionRepository,
   }) {
     registerFeatureCubits(
+      catalogRepository: catalogRepository,
       inventoryRepository: inventoryRepository,
       adoptionRepository: adoptionRepository,
     );
@@ -72,6 +96,9 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   void registerFeatureCubits({
+    AdminShelterRepository? adminShelterRepository,
+    AdopterAdoptionRepository? adopterAdoptionRepository,
+    PetCatalogRepository? catalogRepository,
     ShelterInventoryRepository? inventoryRepository,
     ShelterAdoptionRepository? adoptionRepository,
     ShelterDirectoryRepository? directoryRepository,
@@ -81,11 +108,67 @@ class FakeAuthRepository implements AuthRepository {
   }) {
     getIt.pushNewScope(
       init: (locator) {
+        final adminShelters =
+            adminShelterRepository ?? FakeAdminShelterRepository();
+        locator.registerFactory(
+          () => AdminShelterListCubit(LoadAdminShelterRequests(adminShelters)),
+        );
+        locator.registerFactoryParam<AdminShelterDetailCubit, String, void>(
+          (shelterId, _) => AdminShelterDetailCubit(
+            FindAdminShelterRequest(adminShelters),
+            ApproveAdminShelterRequest(adminShelters),
+            shelterId,
+          ),
+        );
         final petBackend = FakePetBackend();
+        final catalog = catalogRepository ?? FakePetCatalogRepository();
+        locator.registerFactoryParam<RecentPetsCubit, String, void>(
+          (accountId, _) => RecentPetsCubit(LoadRecentPets(catalog), accountId),
+        );
+        final adopterAdoptions =
+            adopterAdoptionRepository ?? FakeAdopterAdoptionRepository();
+        locator.registerFactoryParam<AdopterAdoptionsCubit, String, void>(
+          (accountId, _) => AdopterAdoptionsCubit(
+            LoadActiveAdoptionRequests(adopterAdoptions),
+            accountId,
+          ),
+        );
+        locator.registerFactory(
+          () => PetFavoriteActionsCubit(SetPetFavorite(catalog)),
+        );
+        locator.registerFactoryParam<
+          FavoritePetsCubit,
+          String,
+          PetFavoriteActionsCubit
+        >(
+          (accountId, actions) =>
+              FavoritePetsCubit(LoadFavoritePets(catalog), actions, accountId),
+        );
+        locator.registerFactoryParam<
+          PetCatalogCubit,
+          String,
+          PetFavoriteActionsCubit
+        >(
+          (accountId, actions) =>
+              PetCatalogCubit(LoadPetCatalog(catalog), actions, accountId),
+        );
+        locator.registerFactoryParam<
+          CatalogPetDetailCubit,
+          ({String petId, String accountId}),
+          PetFavoriteActionsCubit
+        >(
+          (scope, actions) => CatalogPetDetailCubit(
+            FindCatalogPet(catalog),
+            actions,
+            scope.petId,
+            scope.accountId,
+          ),
+        );
         locator.registerSingleton<PetPhotoPicker>(
           photoPicker ?? FakePetPhotoPicker(),
         );
         locator.registerFactory<LoginCubit>(createLoginCubit);
+        locator.registerFactory(() => RegistrationCubit(SignUp(this)));
         locator.registerFactory(
           () => ShelterDirectoryCubit(
             LoadShelterDirectory(
@@ -140,6 +223,7 @@ class FakeAuthRepository implements AuthRepository {
     RefreshSession(this),
     SignOut(this),
     LoadAccountAccess(this),
+    EnsureProfile(this),
   );
 
   ShelterInventoryCubit createInventoryCubit(
@@ -152,7 +236,8 @@ class FakeAuthRepository implements AuthRepository {
     accountId,
   );
 
-  LoginCubit createLoginCubit() => LoginCubit(SignIn(this));
+  LoginCubit createLoginCubit() =>
+      LoginCubit(SignIn(this), SignInWithGoogle(this));
 
   @override
   Stream<AuthAccount?> watchAccount() => Stream.multi((sink) {
@@ -173,6 +258,22 @@ class FakeAuthRepository implements AuthRepository {
       checkAccess?.call(_account) ?? const AccountAccess(permissions: {});
 
   @override
+  Future<void> ensureProfile(String accountId) async =>
+      prepareProfile?.call(accountId);
+
+  @override
+  Future<SignUpOutcome> signUp({
+    required String email,
+    required String password,
+  }) async {
+    final account = await register?.call(email, password);
+    if (account == null) return SignUpOutcome.emailConfirmationRequired;
+
+    setAccount(account);
+    return SignUpOutcome.sessionStarted;
+  }
+
+  @override
   Future<void> signIn({required String email, required String password}) async {
     final authenticate = this.authenticate;
     setAccount(
@@ -181,6 +282,15 @@ class FakeAuthRepository implements AuthRepository {
           : await authenticate(email, password),
     );
   }
+
+  @override
+  Future<void> signInWithGoogle() async => openGoogle?.call();
+
+  @override
+  Stream<GoogleSignInIssue> watchGoogleSignInIssues() => _googleIssues.stream;
+
+  void reportGoogleSignInIssue(GoogleSignInIssue issue) =>
+      _googleIssues.add(issue);
 
   @override
   Future<void> signOut() async {
@@ -196,7 +306,9 @@ class FakeAuthRepository implements AuthRepository {
 
   void failSessionRefresh() => _changes.addError(AuthFailure.connection);
 
-  Future<void> dispose() => _changes.close();
+  Future<void> dispose() async {
+    await Future.wait([_changes.close(), _googleIssues.close()]);
+  }
 }
 
 class FakeShelterInventoryRepository implements ShelterInventoryRepository {
@@ -225,6 +337,9 @@ Future<GoRouter> pumpSignedInApp(
   WidgetTester tester, {
   required String initialLocation,
   FakeAuthRepository? auth,
+  AdminShelterRepository? adminShelterRepository,
+  AdopterAdoptionRepository? adopterAdoptionRepository,
+  PetCatalogRepository? catalogRepository,
   ShelterInventoryRepository? inventoryRepository,
   ShelterAdoptionRepository? adoptionRepository,
   ShelterDirectoryRepository? directoryRepository,
@@ -238,6 +353,9 @@ Future<GoRouter> pumpSignedInApp(
 }) async {
   final repository = auth ?? FakeAuthRepository.signedIn();
   repository.registerFeatureCubits(
+    adminShelterRepository: adminShelterRepository,
+    adopterAdoptionRepository: adopterAdoptionRepository,
+    catalogRepository: catalogRepository,
     inventoryRepository: inventoryRepository,
     adoptionRepository: adoptionRepository,
     directoryRepository: directoryRepository,
@@ -252,10 +370,21 @@ Future<GoRouter> pumpSignedInApp(
   session.start();
   await ready;
 
+  final favoriteActions = getIt<PetFavoriteActionsCubit>();
+  void setFavoriteAccount(SessionState state) {
+    favoriteActions.setAccount(switch (state) {
+      SessionSignedIn(:final account, signingOut: false) => account.id,
+      _ => null,
+    });
+  }
+
+  setFavoriteAccount(session.state);
+
   final sessionState = ValueNotifier(session.state);
-  final subscription = session.stream.listen(
-    (state) => sessionState.value = state,
-  );
+  final subscription = session.stream.listen((state) {
+    setFavoriteAccount(state);
+    sessionState.value = state;
+  });
   final router = AppRouter.createRouter(
     initialLocation: initialLocation,
     sessionState: sessionState,
@@ -264,12 +393,16 @@ Future<GoRouter> pumpSignedInApp(
     await subscription.cancel();
     router.dispose();
     sessionState.dispose();
+    await favoriteActions.close();
     await session.close();
     await repository.dispose();
   });
   await tester.pumpWidget(
-    BlocProvider.value(
-      value: session,
+    MultiBlocProvider(
+      providers: [
+        BlocProvider.value(value: session),
+        BlocProvider.value(value: favoriteActions),
+      ],
       child: MaterialApp.router(
         routerConfig: router,
         theme: theme ?? AppTheme.light,

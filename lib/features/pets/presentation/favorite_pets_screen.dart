@@ -1,14 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app_colors.dart';
 import '../../../app_text_styles.dart';
 import '../../../common/app_dimens.dart';
 import '../../../config/routing/router.dart';
+import '../../../di/di.dart';
+import '../../auth/presentation/cubit/session_cubit.dart';
+import 'adopter_adoptions_content.dart';
 import 'adoption_preview.dart';
-import 'preview_card.dart';
-import 'preview_pet_grid.dart';
-import 'preview_pets.dart';
+import 'cubit/adopter_adoptions_cubit.dart';
+import 'cubit/favorite_pets_cubit.dart';
+import 'cubit/pet_favorite_actions_cubit.dart';
+import 'pet_catalog_failure_message.dart';
+import 'saved_favorite_pets_content.dart';
 
 enum _FavoritesTab {
   favorites('Favoritos'),
@@ -18,28 +26,124 @@ enum _FavoritesTab {
   final String label;
 }
 
-class FavoritePetsScreen extends StatefulWidget {
+class FavoritePetsScreen extends StatelessWidget {
   const FavoritePetsScreen({super.key});
 
   @override
-  State<FavoritePetsScreen> createState() => _FavoritePetsScreenState();
+  Widget build(BuildContext context) {
+    final accountId = context.select(
+      (SessionCubit cubit) => switch (cubit.state) {
+        SessionSignedIn(:final account, signingOut: false) => account.id,
+        _ => null,
+      },
+    );
+    if (accountId == null) return const SizedBox.shrink();
+    final accountGeneration = context.select(
+      (PetFavoriteActionsCubit cubit) => cubit.state.accountGeneration,
+    );
+
+    return MultiBlocProvider(
+      key: ValueKey((accountId, accountGeneration)),
+      providers: [
+        BlocProvider(
+          create: (context) => getIt<FavoritePetsCubit>(
+            param1: accountId,
+            param2: context.read<PetFavoriteActionsCubit>(),
+          ),
+        ),
+        BlocProvider(
+          create: (_) => getIt<AdopterAdoptionsCubit>(param1: accountId),
+        ),
+      ],
+      child: ScaffoldMessenger(child: _FavoritePets(accountId: accountId)),
+    );
+  }
 }
 
-class _FavoritePetsScreenState extends State<FavoritePetsScreen> {
-  final _favorites = [...previewPets];
-  _FavoritesTab _tab = _FavoritesTab.favorites;
+class _FavoritePets extends StatefulWidget {
+  const _FavoritePets({required this.accountId});
+
+  final String accountId;
 
   @override
-  Widget build(BuildContext context) =>
-      ScaffoldMessenger(child: Builder(builder: _buildScreen));
+  State<_FavoritePets> createState() => _FavoritePetsState();
+}
 
-  Widget _buildScreen(BuildContext context) {
+class _FavoritePetsState extends State<_FavoritePets> {
+  _FavoritesTab _tab = _FavoritesTab.favorites;
+  bool _branchActive = false;
+
+  bool get _isFavorites => _tab == _FavoritesTab.favorites;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The indexed shell keeps inactive branches mounted with tickers disabled.
+    _branchActive = TickerMode.valuesOf(context).enabled;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _updateActivity();
+    });
+  }
+
+  void _updateActivity() {
+    unawaited(
+      context.read<FavoritePetsCubit>().setActive(
+        _branchActive && _isFavorites,
+      ),
+    );
+    unawaited(
+      context.read<AdopterAdoptionsCubit>().setActive(
+        _branchActive && !_isFavorites,
+      ),
+    );
+  }
+
+  void _selectTab(_FavoritesTab tab) {
+    if (_tab == tab) return;
+    setState(() => _tab = tab);
+    _updateActivity();
+  }
+
+  Future<void> _refreshSelectedTab() => _isFavorites
+      ? context.read<FavoritePetsCubit>().refresh()
+      : context.read<AdopterAdoptionsCubit>().refresh();
+
+  void _openPet(String petId) {
+    context.pushNamed(
+      AppRoutes.petDetailName,
+      pathParameters: {AppRoutes.petId: petId},
+    );
+  }
+
+  void _previewAdoption() => showAdoptionPreview(context);
+
+  Future<void> _removePet(String petId) async {
+    final result = await context.read<PetFavoriteActionsCubit>().toggle(
+      accountId: widget.accountId,
+      petId: petId,
+      wasFavorite: true,
+    );
+    final failure = result?.failure;
+    if (!mounted || failure == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          petCatalogFailureMessage(
+            failure,
+            'No pudimos quitar este perro de favoritos. Inténtalo de nuevo.',
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final blue = theme.brightness == Brightness.light
         ? AppColors.favoritesBlue
         : scheme.primary;
-    final isInProgress = _tab == _FavoritesTab.inProgress;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -49,108 +153,99 @@ class _FavoritePetsScreenState extends State<FavoritePetsScreen> {
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 620),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            'Tus huellitas preferidas',
-                            style: AppTextStyles.greeting.copyWith(
-                              fontSize: 36,
-                              height: 1.13,
-                              color: scheme.onSurface,
+            child: RefreshIndicator(
+              onRefresh: _refreshSelectedTab,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              'Tus huellitas preferidas',
+                              style: AppTextStyles.greeting.copyWith(
+                                fontSize: 36,
+                                height: 1.13,
+                                color: scheme.onSurface,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: AppDimens.space8),
-                      Tooltip(
-                        message: 'Notificaciones',
-                        child: CircleAvatar(
-                          radius: 24,
-                          backgroundColor: scheme.surface,
-                          foregroundColor: scheme.onSurface,
-                          child: const Icon(Icons.notifications_rounded),
+                        const SizedBox(width: AppDimens.space8),
+                        Tooltip(
+                          message: 'Notificaciones',
+                          child: CircleAvatar(
+                            radius: 24,
+                            backgroundColor: scheme.surface,
+                            foregroundColor: scheme.onSurface,
+                            child: const Icon(Icons.notifications_rounded),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppDimens.space24),
-                  Material(
-                    color: scheme.surface,
-                    shape: const StadiumBorder(),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 6,
-                      ),
-                      child: Row(
-                        children: [
-                          for (final tab in _FavoritesTab.values)
-                            Expanded(
-                              child: Semantics(
-                                selected: _tab == tab,
-                                child: OutlinedButton(
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: blue,
-                                    tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    minimumSize: const Size(0, 48),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 8,
+                      ],
+                    ),
+                    const SizedBox(height: AppDimens.space24),
+                    Material(
+                      color: scheme.surface,
+                      shape: const StadiumBorder(),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 6,
+                        ),
+                        child: Row(
+                          children: [
+                            for (final tab in _FavoritesTab.values)
+                              Expanded(
+                                child: Semantics(
+                                  selected: _tab == tab,
+                                  child: OutlinedButton(
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: blue,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      minimumSize: const Size(0, 48),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 8,
+                                      ),
+                                      side: BorderSide(
+                                        color: _tab == tab
+                                            ? blue
+                                            : Colors.transparent,
+                                      ),
+                                      textStyle: theme.textTheme.titleMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w800,
+                                          ),
                                     ),
-                                    side: BorderSide(
-                                      color: _tab == tab
-                                          ? blue
-                                          : Colors.transparent,
+                                    onPressed: () => _selectTab(tab),
+                                    child: Text(
+                                      tab.label,
+                                      textAlign: TextAlign.center,
                                     ),
-                                    textStyle: theme.textTheme.titleMedium
-                                        ?.copyWith(fontWeight: FontWeight.w800),
-                                  ),
-                                  onPressed: () => setState(() => _tab = tab),
-                                  child: Text(
-                                    tab.label,
-                                    textAlign: TextAlign.center,
                                   ),
                                 ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: AppDimens.space24),
-                  if (isInProgress || _favorites.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppDimens.space24,
+                    const SizedBox(height: AppDimens.space24),
+                    if (_isFavorites)
+                      BlocBuilder<FavoritePetsCubit, FavoritePetsState>(
+                        builder: _buildFavorites,
+                      )
+                    else
+                      BlocBuilder<AdopterAdoptionsCubit, AdopterAdoptionsState>(
+                        builder: _buildAdoptions,
                       ),
-                      child: Text(
-                        isInProgress
-                            ? 'No tienes adopciones en proceso.'
-                            : 'Aún no tienes mascotas favoritas.',
-                        style: theme.textTheme.bodyLarge,
-                        textAlign: TextAlign.center,
-                      ),
-                    )
-                  else
-                    PreviewPetGrid(
-                      pets: _favorites,
-                      buildCard: (pet, imageHeight) => _FavoritePetCard(
-                        pet: pet,
-                        buttonColor: blue,
-                        imageHeight: imageHeight,
-                        onRemove: () => setState(() => _favorites.remove(pet)),
-                      ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -158,88 +253,34 @@ class _FavoritePetsScreenState extends State<FavoritePetsScreen> {
       ),
     );
   }
-}
 
-class _FavoritePetCard extends StatelessWidget {
-  const _FavoritePetCard({
-    required this.pet,
-    required this.buttonColor,
-    required this.imageHeight,
-    required this.onRemove,
-  });
-
-  final PreviewPet pet;
-  final Color buttonColor;
-  final double imageHeight;
-  final VoidCallback onRemove;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildFavorites(BuildContext context, FavoritePetsState state) {
+    final cubit = context.read<FavoritePetsCubit>();
+    final pending = context.select(
+      (PetFavoriteActionsCubit actions) => actions.state.pending,
+    );
     final theme = Theme.of(context);
+    return SavedFavoritePetsContent(
+      state: state,
+      pending: pending,
+      accountId: widget.accountId,
+      buttonColor: theme.brightness == Brightness.light
+          ? AppColors.favoritesBlue
+          : theme.colorScheme.primary,
+      onOpenPet: _openPet,
+      onAdopt: _previewAdoption,
+      onRemovePet: _removePet,
+      onRetry: cubit.refresh,
+      onLoadMore: cubit.loadNextPage,
+    );
+  }
 
-    return PreviewCardSurface(
-      child: Stack(
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Semantics(
-                button: true,
-                label: 'Ver detalles de ${pet.name}',
-                child: InkWell(
-                  onTap: () => context.pushNamed(AppRoutes.petDetailName),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Ink.image(
-                        image: AssetImage(pet.imageAsset),
-                        height: imageHeight,
-                        fit: BoxFit.cover,
-                        alignment: const Alignment(0, -0.5),
-                      ),
-                      PreviewCardCaption(title: pet.name, subtitle: pet.age),
-                    ],
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: buttonColor,
-                    minimumSize: const Size(0, 36),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 6,
-                    ),
-                    textStyle: theme.textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  onPressed: () => showAdoptionPreview(context),
-                  child: const Text('Adoptar', textAlign: TextAlign.center),
-                ),
-              ),
-            ],
-          ),
-          PositionedDirectional(
-            top: AppDimens.space8,
-            end: AppDimens.space8,
-            child: IconButton(
-              tooltip: 'Quitar a ${pet.name} de favoritos',
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-              onPressed: onRemove,
-              icon: const CircleAvatar(
-                radius: 18,
-                backgroundColor: AppColors.favoriteAccent,
-                foregroundColor: Colors.white,
-                child: Icon(Icons.favorite_rounded, size: 20),
-              ),
-            ),
-          ),
-        ],
-      ),
+  Widget _buildAdoptions(BuildContext context, AdopterAdoptionsState state) {
+    final cubit = context.read<AdopterAdoptionsCubit>();
+    return AdopterAdoptionsContent(
+      state: state,
+      onRetry: cubit.refresh,
+      onLoadMore: cubit.loadNextPage,
     );
   }
 }

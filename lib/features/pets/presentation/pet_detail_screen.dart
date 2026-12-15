@@ -5,6 +5,7 @@ import '../../../config/routing/router.dart';
 import 'bimba_preview.dart';
 import 'pet_attribute_chip.dart';
 import 'pet_detail_view.dart';
+import 'pet_favorite_button.dart';
 
 class PetDetailScreen extends StatefulWidget {
   const PetDetailScreen({super.key});
@@ -20,8 +21,6 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     return PetDetailView(
       name: BimbaPreview.name,
       shelterName: BimbaPreview.shelter,
@@ -31,21 +30,9 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
         alignment: const Alignment(0, -0.25),
         semanticLabel: 'Foto de ${BimbaPreview.name}',
       ),
-      coverAction: IconButton.filled(
-        key: const Key('petFavoriteButton'),
-        tooltip: _isFavorite ? 'Quitar de favoritos' : 'Agregar a favoritos',
-        style: IconButton.styleFrom(
-          minimumSize: const Size.square(64),
-          backgroundColor: scheme.primary,
-          foregroundColor: theme.brightness == Brightness.light
-              ? scheme.onSurface
-              : scheme.onPrimary,
-        ),
-        iconSize: 30,
-        isSelected: _isFavorite,
+      coverAction: PetFavoriteButton(
+        isFavorite: _isFavorite,
         onPressed: _toggleFavorite,
-        icon: const Icon(Icons.favorite_border_rounded),
-        selectedIcon: const Icon(Icons.favorite_rounded),
       ),
       summary: const BimbaSummaryChips(),
       description: BimbaPreview.bio,
@@ -98,7 +85,10 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
       ],
       onBack: () => Navigator.of(context).pop(),
       actionLabel: 'Adoptar',
-      onAction: () => context.pushNamed(AppRoutes.adoptionOverviewName),
+      onAction: () => context.pushNamed(
+        AppRoutes.adoptionOverviewName,
+        pathParameters: {AppRoutes.petId: AppRoutes.bimba},
+      ),
     );
   }
 }

@@ -9,14 +9,28 @@ import '../../../common/widgets/onboarding_preview_field.dart';
 import '../../../config/routing/router.dart';
 
 class CompleteProfileScreen extends StatelessWidget {
-  const CompleteProfileScreen({super.key}) : _onShelterContinue = null;
+  const CompleteProfileScreen({super.key, required String this.petId})
+    : _onShelterContinue = null;
 
   const CompleteProfileScreen.shelter({
     super.key,
     required VoidCallback onContinue,
-  }) : _onShelterContinue = onContinue;
+  }) : petId = null,
+       _onShelterContinue = onContinue;
 
   final VoidCallback? _onShelterContinue;
+  final String? petId;
+
+  void _continue(BuildContext context) {
+    if (_onShelterContinue case final onContinue?) {
+      onContinue();
+    } else {
+      context.pushNamed(
+        AppRoutes.idVerificationName,
+        pathParameters: {AppRoutes.petId: petId!},
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -172,9 +186,7 @@ class CompleteProfileScreen extends StatelessWidget {
                     ),
                   ),
                   FilledButton(
-                    onPressed:
-                        _onShelterContinue ??
-                        () => context.pushNamed(AppRoutes.idVerificationName),
+                    onPressed: () => _continue(context),
                     child: const Text('Guardar'),
                   ),
                 ],

@@ -1,6 +1,6 @@
 # Appdóptame
 
-A Flutter pet adoption app with Supabase email and password sign-in and three tabs: Inicio, Adopta, and Favoritos. **Refugios** on Inicio shows approved shelters from Supabase.
+A Flutter pet adoption app with Google and email-and-password sign-in through Supabase. **Refugios** on Inicio shows approved shelters from Supabase.
 
 ## Run
 
@@ -18,9 +18,9 @@ flutter pub get
 flutter run --dart-define-from-file=.env
 ```
 
-The VS Code debug, profile, and release configurations load the same file. Enter an existing QA account's email and password on the login screen. After sign-in, the app opens **Inicio** and restores the session on relaunch. **Perfil** shows the shelter or admin view based on the account's Supabase permissions. **Perros del refugio → Todos** lists the approved shelter's live published and draft pets. **Agregar perro** saves a draft, uploads the selected photos, and publishes the dog. If a step fails after saving the draft, choose **Reintentar** from the open form. Shelter requests, adoptions in progress, and administration use example data and simulated actions. Choose **Cerrar sesión** from **Perfil** in any view to end the current session.
+The VS Code debug, profile, and release configurations load the same file. On Android and iOS, choose **Continuar con Google** to register or sign in through your browser. You can also enter an existing QA account's email and password. The app prepares the profile before opening **Inicio** and restores the session on relaunch. **Perfil** shows the shelter or admin view based on the account's Supabase permissions. **Perros del refugio → Todos** lists the approved shelter's live published and draft pets. **Agregar perro** saves a draft, uploads the selected photos, and publishes the dog. If a step fails after saving the draft, choose **Reintentar** from the open form. Shelter requests, adoptions in progress, and administration use example data and simulated actions. Choose **Cerrar sesión** from **Perfil** in any view to end the current session.
 
-Swipe through **Refugios** and the recent-arrival previews, or tap **¡Adopta aquí!** to open the dashboard. Use the heart in the bottom bar to open **Favoritos**. Removing a demo favorite or switching to **En proceso** updates the current app session. The dashboard and Favorites cards open Bimba's preview profile. **Filtros** remembers selections for the current session. Registration, password recovery, social sign-in, and notifications are visual placeholders for future screens.
+Swipe through **Refugios** and the recent-arrival previews, or tap **¡Adopta aquí!** to open the dashboard. Use the heart in the bottom bar to open **Favoritos**. Removing a demo favorite or switching to **En proceso** updates the current app session. The dashboard and Favorites cards open Bimba's preview profile. **Filtros** remembers selections for the current session. Password recovery and notifications are visual placeholders for future screens.
 
 The dog photos and the Nunito and Outfit fonts are bundled under `assets/`. Shared theme tokens live in `lib/`.
 
@@ -32,9 +32,17 @@ Add `SUPABASE_LOG_RESPONSES=true` to your local `.env` and restart a debug run t
 
 GoRouter defines routes and access redirects. Feature screens or their page wrappers own route-scoped `BlocProvider`s. Each provider creates its Bloc or Cubit from a GetIt factory and disposes of it. The app root owns the shared `SessionCubit` and exposes it through widget context. GoRouter listens for session state changes so it can re-run access redirects.
 
+See the [Flutter user registration guide](supabase/flutter-user-registration.md) for Supabase Auth sign-up and the regular user's profile.
+
 See the [Flutter adoption requests guide](supabase/flutter-adoption-requests.md) for the shelter queue and the adopter's application list.
 
 See the [Flutter shelter directory guide](supabase/flutter-shelter-directory.md) for the **Refugios** carousel and its Supabase prerequisite.
+
+See the [Flutter shelter registration guide](supabase/flutter-shelter-registration.md) for identity capture and admin review tied to a registration.
+
+See the [Flutter adoptable pets guide](supabase/flutter-adoptable-pets.md) for the **Adopta** catalog and **Recién llegados**.
+
+See the [Flutter pet favorites guide](supabase/flutter-pet-favorites.md) for loading saved pets and synchronizing the heart state.
 
 ### Implementing pet listing edits
 

@@ -1,3 +1,4 @@
+import 'package:appdoptame/common/domain/adoption_status.dart';
 import 'package:appdoptame/features/shelters/domain/shelter_adoption.dart';
 import 'package:appdoptame/features/shelters/domain/shelter_adoption_repository.dart';
 
@@ -22,9 +23,9 @@ class FakeShelterAdoptionRepository implements ShelterAdoptionRepository {
     if (onLoad case final load?) return load(representativeId, filter);
     if (representativeId != accountId) return null;
     return adoptions.values.where((adoption) {
-      return adoption.status == ShelterAdoptionStatus.inProgress ||
+      return adoption.status == AdoptionStatus.inProgress ||
           (filter == ShelterAdoptionFilter.active &&
-              adoption.status == ShelterAdoptionStatus.pending);
+              adoption.status == AdoptionStatus.pending);
     }).toList();
   }
 
@@ -52,9 +53,9 @@ class FakeShelterAdoptionRepository implements ShelterAdoptionRepository {
     final adoption = adoptions[requestId]!;
     adoptions[requestId] = adoption.copyWith(
       status: switch (decision) {
-        ShelterAdoptionDecision.approve => ShelterAdoptionStatus.inProgress,
-        ShelterAdoptionDecision.reject => ShelterAdoptionStatus.rejected,
-        ShelterAdoptionDecision.complete => ShelterAdoptionStatus.completed,
+        ShelterAdoptionDecision.approve => AdoptionStatus.inProgress,
+        ShelterAdoptionDecision.reject => AdoptionStatus.rejected,
+        ShelterAdoptionDecision.complete => AdoptionStatus.completed,
       },
     );
   }

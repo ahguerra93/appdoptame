@@ -1,16 +1,8 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
-part 'shelter_adoption.freezed.dart';
+import '../../../common/domain/adoption_status.dart';
 
-enum ShelterAdoptionStatus {
-  awaitingVerification,
-  pending,
-  inProgress,
-  completed,
-  rejected,
-  cancelled,
-  closedUnavailable,
-}
+part 'shelter_adoption.freezed.dart';
 
 enum ShelterAdoptionFilter { active, inProgress }
 
@@ -21,7 +13,7 @@ abstract class ShelterAdoption with _$ShelterAdoption {
   const factory ShelterAdoption({
     required String id,
     required String petName,
-    required ShelterAdoptionStatus status,
+    required AdoptionStatus status,
     required String applicantName,
     String? applicantPhone,
     String? applicantCity,

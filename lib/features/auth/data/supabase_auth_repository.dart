@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../config/supabase_auth_callback.dart';
 import '../domain/account_access.dart';
 import '../domain/auth_account.dart';
 import '../domain/auth_repository.dart';
@@ -76,6 +77,72 @@ final class SupabaseAuthRepository implements AuthRepository {
         password: password,
       );
       if (result.session == null) throw AuthFailure.unavailable;
+    } on Exception catch (error) {
+      throw _failureFrom(error);
+    }
+  }
+
+  @override
+  Future<void> signInWithGoogle() async {
+    try {
+      final opened = await _auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: supabaseAuthRedirect,
+        authScreenLaunchMode: LaunchMode.externalApplication,
+      );
+      if (!opened) throw AuthFailure.unavailable;
+    } on Exception catch (error) {
+      throw _failureFrom(error);
+    }
+  }
+
+  @override
+  Stream<GoogleSignInIssue> watchGoogleSignInIssues() =>
+      _auth.onAuthStateChange.transform(
+        StreamTransformer<AuthState, GoogleSignInIssue>.fromHandlers(
+          handleData: (_, _) {},
+          handleError: (error, _, sink) {
+            if (_auth.currentSession != null || error is! AuthException) return;
+            sink.add(
+              error.code == 'access_denied' ||
+                      error.statusCode == 'access_denied'
+                  ? GoogleSignInIssue.cancelled
+                  : GoogleSignInIssue.failed,
+            );
+          },
+        ),
+      );
+
+  @override
+  Future<SignUpOutcome> signUp({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final response = await _auth.signUp(email: email, password: password);
+      if (response.session != null) return SignUpOutcome.sessionStarted;
+      if (response.user != null) return SignUpOutcome.emailConfirmationRequired;
+      throw AuthFailure.unavailable;
+    } on Exception catch (error) {
+      throw switch (error) {
+        AuthWeakPasswordException() ||
+        AuthException(code: 'weak_password') => SignUpFailure.weakPassword,
+        AuthException(code: 'user_already_exists' || 'email_exists') =>
+          SignUpFailure.accountExists,
+        _ => _failureFrom(error),
+      };
+    }
+  }
+
+  @override
+  Future<void> ensureProfile(String accountId) async {
+    if (_auth.currentSession?.user.id != accountId) {
+      throw AuthFailure.unavailable;
+    }
+    try {
+      await _client
+          .from('profiles')
+          .upsert({'id': accountId}, onConflict: 'id', ignoreDuplicates: true);
     } on Exception catch (error) {
       throw _failureFrom(error);
     }

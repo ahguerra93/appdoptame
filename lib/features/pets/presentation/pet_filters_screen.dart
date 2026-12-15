@@ -8,66 +8,8 @@ import '../../../common/widgets/pet_option_chips.dart';
 import '../../../common/widgets/pet_option_heading.dart';
 import '../../../common/widgets/pet_segmented_options.dart';
 import '../domain/pet_attributes.dart';
+import '../domain/pet_catalog_filters.dart';
 import 'pet_attribute_labels.dart';
-
-enum PetSex {
-  male('Macho'),
-  female('Hembra'),
-  both('Ambos');
-
-  const PetSex(this.label);
-  final String label;
-}
-
-enum PetAge {
-  puppy('Cachorro'),
-  adult('Adulto'),
-  senior('Senior'),
-  young('Joven');
-
-  const PetAge(this.label);
-
-  final String label;
-}
-
-enum PetAdditionalData {
-  goodWithOtherPets(petGoodWithOtherPetsLabel, Icons.pets_rounded),
-  goodWithPeople(petGoodWithPeopleLabel, Icons.people_outline_rounded);
-
-  const PetAdditionalData(this.label, this.icon);
-
-  final String label;
-  final IconData icon;
-}
-
-enum PetHealth {
-  sterilized(petSterilizedLabel, Icons.medical_services_rounded),
-  vaccinated(petVaccinatedLabel, Icons.vaccines_outlined),
-  dewormed(petDewormedLabel, Icons.medication_outlined);
-
-  const PetHealth(this.label, this.icon);
-
-  final String label;
-  final IconData icon;
-}
-
-class PetFilterSelection {
-  const PetFilterSelection({
-    this.housing = PetHousing.both,
-    this.sex = PetSex.both,
-    this.ages = const {},
-    this.additionalData = const {},
-    this.health = const {},
-    this.energy,
-  });
-
-  final PetHousing housing;
-  final PetSex sex;
-  final Set<PetAge> ages;
-  final Set<PetAdditionalData> additionalData;
-  final Set<PetHealth> health;
-  final PetEnergy? energy;
-}
 
 class PetFiltersScreen extends StatefulWidget {
   const PetFiltersScreen({super.key, required this.initialSelection});
@@ -79,12 +21,16 @@ class PetFiltersScreen extends StatefulWidget {
 }
 
 class _PetFiltersScreenState extends State<PetFiltersScreen> {
+  static const _healthIcons = {
+    PetHealth.sterilized: Icons.medical_services_rounded,
+    PetHealth.vaccinated: Icons.vaccines_outlined,
+    PetHealth.dewormed: Icons.medication_outlined,
+  };
+
   late PetHousing _housing = widget.initialSelection.housing;
   late PetSex _sex = widget.initialSelection.sex;
   late final Set<PetAge> _ages = {...widget.initialSelection.ages};
-  late final Set<PetAdditionalData> _additionalData = {
-    ...widget.initialSelection.additionalData,
-  };
+  late bool _goodWithOtherPets = widget.initialSelection.goodWithOtherPets;
   late final Set<PetHealth> _health = {...widget.initialSelection.health};
   late PetEnergy? _energy = widget.initialSelection.energy;
 
@@ -104,7 +50,7 @@ class _PetFiltersScreenState extends State<PetFiltersScreen> {
         housing: _housing,
         sex: _sex,
         ages: Set.unmodifiable(_ages),
-        additionalData: Set.unmodifiable(_additionalData),
+        goodWithOtherPets: _goodWithOtherPets,
         health: Set.unmodifiable(_health),
         energy: _energy,
       ),
@@ -135,7 +81,9 @@ class _PetFiltersScreenState extends State<PetFiltersScreen> {
           const SizedBox(height: AppDimens.space32),
           PetSegmentedOptions(
             title: '¿Con quién eres compatible? 💘',
-            options: {for (final option in PetSex.values) option: option.label},
+            options: {
+              for (final option in PetSex.values) option: petSexLabels[option]!,
+            },
             selection: {_sex},
             color: blue,
             onChanged: (value) => setState(() => _sex = value),
@@ -147,7 +95,7 @@ class _PetFiltersScreenState extends State<PetFiltersScreen> {
             title: 'Edad ideal:',
             color: isDark ? scheme.primary : AppColors.primaryDark,
             options: PetAge.values,
-            labelOf: (option) => option.label,
+            labelOf: (option) => petAgeLabels[option]!,
             iconOf: (_) => Icons.cake_outlined,
             selection: _ages,
             onSelected: (option, selected) => _toggle(_ages, option, selected),
@@ -157,8 +105,8 @@ class _PetFiltersScreenState extends State<PetFiltersScreen> {
             title: 'Estado de salud:',
             color: const Color(0xFF74BC48),
             options: PetHealth.values,
-            labelOf: (option) => option.label,
-            iconOf: (option) => option.icon,
+            labelOf: (option) => petHealthLabels[option]!,
+            iconOf: (option) => _healthIcons[option]!,
             selection: _health,
             onSelected: (option, selected) =>
                 _toggle(_health, option, selected),
@@ -178,12 +126,12 @@ class _PetFiltersScreenState extends State<PetFiltersScreen> {
           PetOptionChips(
             title: 'Datos adicionales',
             color: const Color(0xFFFFAE14),
-            options: PetAdditionalData.values,
-            labelOf: (option) => option.label,
-            iconOf: (option) => option.icon,
-            selection: _additionalData,
-            onSelected: (option, selected) =>
-                _toggle(_additionalData, option, selected),
+            options: const [petGoodWithOtherPetsLabel],
+            labelOf: (label) => label,
+            iconOf: (_) => Icons.pets_rounded,
+            selection: {if (_goodWithOtherPets) petGoodWithOtherPetsLabel},
+            onSelected: (_, selected) =>
+                setState(() => _goodWithOtherPets = selected),
           ),
           const SizedBox(height: AppDimens.space32),
           FilledButton(

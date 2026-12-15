@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:appdoptame/common/domain/adoption_status.dart';
 import 'package:appdoptame/config/routing/router.dart';
 import 'package:appdoptame/features/auth/domain/account_access.dart';
 import 'package:appdoptame/features/auth/domain/auth_account.dart';
@@ -8,7 +9,7 @@ import 'package:appdoptame/features/pets/presentation/home_screen.dart';
 import 'package:appdoptame/features/pets/presentation/pet_detail_view.dart';
 import 'package:appdoptame/features/shelters/domain/shelter_adoption.dart';
 import 'package:appdoptame/features/shelters/domain/shelter_inventory.dart';
-import 'package:appdoptame/features/shelters/presentation/shelter_cover_image.dart';
+import 'package:appdoptame/common/widgets/account_signed_image.dart';
 import 'package:appdoptame/features/shelters/presentation/shelter_inventory_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -211,11 +212,11 @@ void main() {
       url: Uri.parse('https://storage.example.test/cover.png?token=signed'),
       expiresAt: DateTime.utc(2099),
     );
-    final provider = ShelterCoverImage(
+    final provider = AccountSignedImage(
       cover.url,
       accountId: _representativeA.id,
     );
-    final otherAccountProvider = ShelterCoverImage(
+    final otherAccountProvider = AccountSignedImage(
       cover.url,
       accountId: _representativeB.id,
     );
@@ -258,7 +259,7 @@ void main() {
     final unavailableUrl = Uri.parse(
       'https://storage.example.test/unavailable.png',
     );
-    final provider = ShelterCoverImage(
+    final provider = AccountSignedImage(
       unavailableUrl,
       accountId: _representativeA.id,
     );
@@ -340,7 +341,7 @@ void main() {
     expect(loads, 1);
     expect(
       tester.widget<Image>(thumbnail).image,
-      ShelterCoverImage(initialCover.url, accountId: _representativeA.id),
+      AccountSignedImage(initialCover.url, accountId: _representativeA.id),
     );
 
     await tester.pump(lifetime);
@@ -349,7 +350,7 @@ void main() {
     expect(loads, 2);
     expect(
       tester.widget<Image>(thumbnail).image,
-      ShelterCoverImage(renewedCover.url, accountId: _representativeA.id),
+      AccountSignedImage(renewedCover.url, accountId: _representativeA.id),
     );
   });
 
@@ -580,7 +581,7 @@ Future<GoRouter> _openApp(
         id: 'coco-request',
         petName: 'Coco',
         applicantName: 'Martín Vargas',
-        status: ShelterAdoptionStatus.inProgress,
+        status: AdoptionStatus.inProgress,
       ),
     ],
   );

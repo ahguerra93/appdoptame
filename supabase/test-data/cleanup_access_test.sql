@@ -78,6 +78,12 @@ begin
     end if;
 
     delete from public.adoption_status_history where request_id = any(qa_requests);
+    update public.adoption_requests set verification_id = null, status = 'awaiting_verification',
+        approved_at = null, review_due_at = null, closed_at = null
+    where id = any(qa_requests) and exists (
+        select 1 from public.identity_verifications v where v.adoption_request_id = adoption_requests.id
+    );
+    delete from public.identity_verifications where adoption_request_id = any(qa_requests);
     delete from public.adoption_requests where id = any(qa_requests);
     delete from public.identity_verifications where profile_id = any(qa_users);
     delete from public.pets where id = any(qa_pets);

@@ -2,10 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../app_text_styles.dart';
 import '../../../common/app_dimens.dart';
 import '../../../common/widgets/app_wordmark.dart';
+import '../../../config/routing/router.dart';
 import '../../../di/di.dart';
 import 'cubit/login_cubit.dart';
 
@@ -42,6 +44,16 @@ class _LoginFormState extends State<_LoginForm> {
     );
   }
 
+  void _openRegistration() {
+    FocusScope.of(context).unfocus();
+    context.go(AppRoutes.registration);
+  }
+
+  void _continueWithGoogle() {
+    FocusScope.of(context).unfocus();
+    context.read<LoginCubit>().signInWithGoogle();
+  }
+
   @override
   void dispose() {
     _emailController.dispose();
@@ -55,7 +67,7 @@ class _LoginFormState extends State<_LoginForm> {
     final scheme = theme.colorScheme;
     final compact = MediaQuery.sizeOf(context).height < 740;
     final login = context.watch<LoginCubit>().state;
-    final submitting = login is LoginSubmitting;
+    final submitting = login is LoginSubmitting || login is LoginOpeningGoogle;
 
     return _BackgroundWrapper(
       child: Scaffold(
@@ -191,7 +203,7 @@ class _LoginFormState extends State<_LoginForm> {
                                     ? _submit
                                     : null,
                                 child: Text(
-                                  submitting
+                                  login is LoginSubmitting
                                       ? 'Iniciando sesión…'
                                       : 'Iniciar sesión',
                                 ),
@@ -217,40 +229,46 @@ class _LoginFormState extends State<_LoginForm> {
                                 ],
                               ),
                               const SizedBox(height: 22),
-                              const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  _SocialBadge(
-                                    label: 'G',
-                                    color: Color(0xFF4285F4),
+                              OutlinedButton.icon(
+                                key: const Key('googleSignInButton'),
+                                onPressed: submitting
+                                    ? null
+                                    : _continueWithGoogle,
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 48),
+                                  backgroundColor: Colors.white,
+                                  foregroundColor: const Color(0xFF1F1F1F),
+                                  side: const BorderSide(
+                                    color: Color(0xFF747775),
                                   ),
-                                  SizedBox(width: 16),
-                                  _SocialBadge(
-                                    icon: Icons.facebook,
-                                    color: Color(0xFF1877F2),
-                                  ),
-                                  SizedBox(width: 16),
-                                  _SocialBadge(
-                                    icon: Icons.apple,
-                                    color: Colors.black,
-                                  ),
-                                ],
+                                ),
+                                icon: Image.asset(
+                                  'assets/images/google-sign-in-mark.png',
+                                  width: 20,
+                                  height: 20,
+                                  excludeFromSemantics: true,
+                                ),
+                                label: const Text('Continuar con Google'),
                               ),
                               const SizedBox(height: 28),
                               Wrap(
                                 alignment: WrapAlignment.center,
+                                crossAxisAlignment: WrapCrossAlignment.center,
                                 spacing: 5,
                                 children: [
                                   Text(
                                     '¿Todavía no tienes cuenta?',
                                     style: theme.textTheme.bodyLarge,
                                   ),
-                                  Text(
-                                    'Regístrate aquí',
-                                    style: theme.textTheme.bodyLarge?.copyWith(
-                                      color: scheme.primary,
-                                      decoration: TextDecoration.underline,
-                                      decorationColor: scheme.primary,
+                                  TextButton(
+                                    onPressed: submitting
+                                        ? null
+                                        : _openRegistration,
+                                    child: const Text(
+                                      'Regístrate aquí',
+                                      style: TextStyle(
+                                        decoration: TextDecoration.underline,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -329,38 +347,4 @@ class _FieldLabel extends StatelessWidget {
           ?.copyWith(fontWeight: FontWeight.w700),
     ),
   );
-}
-
-class _SocialBadge extends StatelessWidget {
-  const _SocialBadge({this.label, this.icon, required this.color})
-    : assert(label != null || icon != null);
-
-  final String? label;
-  final IconData? icon;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: 54,
-      height: 54,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(AppDimens.radius16),
-        border: Border.all(color: scheme.outline),
-      ),
-      child: icon != null
-          ? Icon(icon, color: color, size: 28)
-          : Text(
-              label!,
-              style: TextStyle(
-                color: color,
-                fontSize: 25,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-    );
-  }
 }

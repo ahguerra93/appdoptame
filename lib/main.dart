@@ -10,11 +10,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_theme.dart';
 import 'config/routing/router.dart';
+import 'config/supabase_auth_callback.dart';
 import 'config/supabase_config.dart';
 import 'config/supabase_logging_client.dart';
 import 'di/di.dart';
 import 'features/auth/presentation/cubit/session_cubit.dart';
 import 'features/auth/presentation/session_feedback.dart';
+import 'features/pets/presentation/cubit/pet_favorite_actions_cubit.dart';
 
 Future<void> main() => bootstrap(SupabaseConfig.environment);
 
@@ -49,7 +51,10 @@ Future<void> bootstrap(SupabaseConfig config) async {
       url: config.url,
       publishableKey: config.publishableKey,
       httpClient: loggingClient,
-      authOptions: const FlutterAuthClientOptions(detectSessionInUri: false),
+      authOptions: const FlutterAuthClientOptions(
+        authFlowType: AuthFlowType.pkce,
+        detectSessionInUriPredicate: isSupabaseAuthCallback,
+      ),
       debug: false,
     );
   } on Exception {
@@ -76,6 +81,7 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   late final SessionCubit _session;
+  late final PetFavoriteActionsCubit _favoriteActions;
   late final ValueNotifier<SessionState> _sessionState;
   late final StreamSubscription<SessionState> _sessionSubscription;
   late final AppLifecycleListener _lifecycle;
@@ -85,13 +91,23 @@ class _MyAppState extends State<MyApp> {
   void initState() {
     super.initState();
     _session = widget.createSessionCubit();
+    _favoriteActions = getIt<PetFavoriteActionsCubit>();
+    _setFavoriteAccount(_session.state);
     _sessionState = ValueNotifier(_session.state);
     _sessionSubscription = _session.stream.listen((state) {
+      _setFavoriteAccount(state);
       _sessionState.value = state;
     });
     _router = AppRouter.createRouter(sessionState: _sessionState);
     _session.start();
     _lifecycle = AppLifecycleListener(onResume: _session.refreshAccess);
+  }
+
+  void _setFavoriteAccount(SessionState state) {
+    _favoriteActions.setAccount(switch (state) {
+      SessionSignedIn(:final account, signingOut: false) => account.id,
+      _ => null,
+    });
   }
 
   @override
@@ -100,14 +116,18 @@ class _MyAppState extends State<MyApp> {
     unawaited(_sessionSubscription.cancel());
     _router.dispose();
     _sessionState.dispose();
+    unawaited(_favoriteActions.close());
     unawaited(_session.close());
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider.value(
-      value: _session,
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider.value(value: _session),
+        BlocProvider.value(value: _favoriteActions),
+      ],
       child: MaterialApp.router(
         title: 'Appdóptame',
         debugShowCheckedModeBanner: false,

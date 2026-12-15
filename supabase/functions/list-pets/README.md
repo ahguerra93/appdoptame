@@ -57,6 +57,11 @@ mean no filter. Unknown filters and invalid values return HTTP 400.
 Catalog results are newest-published first. Shelter inventory is newest-created
 first, including drafts. Pet ID breaks timestamp ties for pagination.
 
+Each catalog pet includes `is_favorite`, a boolean for the signed-in user's
+favorite collection. The function looks up favorites in one batch for the
+returned page. If the lookup fails, it returns HTTP 502 with
+`favorites_unavailable`. Shelter inventory rows omit this field.
+
 Each pet includes its existing database fields and `photos`, an array of zero
 or one cover photo (`id`, `provider`, `bucket`, `object_key`, `sort_order`,
 `url`, `expires_at`). It is selected by lowest `sort_order`. URL signing is

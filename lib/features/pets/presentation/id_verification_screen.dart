@@ -7,14 +7,17 @@ import '../../../common/app_dimens.dart';
 import '../../../common/widgets/app_wordmark.dart';
 
 class IdVerificationScreen extends StatelessWidget {
-  const IdVerificationScreen({super.key}) : _onShelterContinue = null;
+  const IdVerificationScreen({super.key, required String this.petId})
+    : _onShelterContinue = null;
 
   const IdVerificationScreen.shelter({
     super.key,
     required VoidCallback onContinue,
-  }) : _onShelterContinue = onContinue;
+  }) : petId = null,
+       _onShelterContinue = onContinue;
 
   final VoidCallback? _onShelterContinue;
+  final String? petId;
 
   @override
   Widget build(BuildContext context) {

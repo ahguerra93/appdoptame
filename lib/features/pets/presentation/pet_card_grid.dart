@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../../../common/app_dimens.dart';
-import 'preview_pets.dart';
 
-class PreviewPetGrid extends StatelessWidget {
-  const PreviewPetGrid({
+class PetCardGrid<T> extends StatelessWidget {
+  const PetCardGrid({
     required this.pets,
+    required this.petId,
     required this.buildCard,
     super.key,
   });
 
-  final Iterable<PreviewPet> pets;
-  final Widget Function(PreviewPet pet, double imageHeight) buildCard;
+  final Iterable<T> pets;
+  final String Function(T pet) petId;
+  final Widget Function(T pet, double imageHeight) buildCard;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +34,7 @@ class PreviewPetGrid extends StatelessWidget {
             children: [
               for (final pet in pets)
                 SizedBox(
-                  key: ValueKey(pet.name),
+                  key: ValueKey(petId(pet)),
                   width: cardWidth,
                   child: buildCard(pet, (cardWidth * 1.14).clamp(0, 280)),
                 ),

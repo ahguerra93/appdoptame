@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../common/widgets/signed_pet_photo.dart';
 import '../domain/shelter_inventory.dart';
-import 'shelter_cover_image.dart';
 
 class ShelterPetCover extends StatelessWidget {
   const ShelterPetCover({
@@ -16,24 +16,10 @@ class ShelterPetCover extends StatelessWidget {
   final String? semanticLabel;
 
   @override
-  Widget build(BuildContext context) {
-    final photo = this.photo;
-    final colors = Theme.of(context).colorScheme;
-    final placeholder = ColoredBox(
-      color: colors.surfaceContainerHighest,
-      child: Center(child: Icon(Icons.pets, color: colors.onSurfaceVariant)),
-    );
-    if (photo == null || !photo.expiresAt.isAfter(DateTime.now())) {
-      return placeholder;
-    }
-
-    return Image(
-      image: ShelterCoverImage(photo.url, accountId: accountId),
-      fit: BoxFit.cover,
-      semanticLabel: semanticLabel,
-      frameBuilder: (_, image, frame, synchronous) =>
-          synchronous || frame != null ? image : placeholder,
-      errorBuilder: (_, _, _) => placeholder,
-    );
-  }
+  Widget build(BuildContext context) => SignedPetPhoto(
+    accountId: accountId,
+    url: photo?.url,
+    expiresAt: photo?.expiresAt,
+    semanticLabel: semanticLabel,
+  );
 }

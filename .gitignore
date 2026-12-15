@@ -1,5 +1,6 @@
 # Miscellaneous
 /.env
+/.secrets/
 *.class
 *.log
 *.pyc

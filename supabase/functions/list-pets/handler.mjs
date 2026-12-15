@@ -97,6 +97,23 @@ export function createHandler({ url, key, fetcher = fetch, now = Date.now }) {
       const rows = await rowsResponse.json();
       if (!Array.isArray(rows)) return reply(502, { error: 'catalog_unavailable' });
       const pets = rows.slice(0, pageSize);
+      const favoriteIds = new Set();
+      if (scope === 'catalog' && pets.length) {
+        const petIds = pets.map(pet => pet.id);
+        if (petIds.some(id => typeof id !== 'string' || !uuid.test(id))) {
+          return reply(502, { error: 'catalog_unavailable' });
+        }
+        const favoriteFilters = new URLSearchParams({
+          select: 'pet_id',
+          profile_id: `eq.${user.id}`,
+          pet_id: `in.(${petIds.join(',')})`,
+        });
+        const favoritesResponse = await fetcher(`${base}/rest/v1/favorites?${favoriteFilters}`, { headers });
+        if (!favoritesResponse.ok) return reply(502, { error: 'favorites_unavailable' });
+        const favorites = await favoritesResponse.json();
+        if (!Array.isArray(favorites)) return reply(502, { error: 'favorites_unavailable' });
+        for (const favorite of favorites) favoriteIds.add(favorite.pet_id);
+      }
       const paths = [...new Set(pets.flatMap(p => (p.pet_photos ?? []).filter(photo => photo.provider === 'supabase' && photo.bucket === 'pet-photos' && typeof photo.object_key === 'string' && photo.object_key.startsWith(`${p.id}/`)).map(photo => photo.object_key)))];
       const signed = new Map();
       const expiresAt = new Date(now() + ttl * 1000).toISOString();
@@ -112,7 +129,11 @@ export function createHandler({ url, key, fetcher = fetch, now = Date.now }) {
         }
       }
       return reply(200, {
-        pets: pets.map(({ pet_photos, shelters: _shelters, ...pet }) => ({ ...pet, photos: (pet_photos ?? []).map(photo => ({ ...photo, url: photo.provider === 'supabase' && photo.bucket === 'pet-photos' && photo.object_key?.startsWith(`${pet.id}/`) ? signed.get(photo.object_key) ?? null : null, expires_at: photo.provider === 'supabase' && photo.bucket === 'pet-photos' && photo.object_key?.startsWith(`${pet.id}/`) && signed.has(photo.object_key) ? expiresAt : null })) })),
+        pets: pets.map(({ pet_photos, shelters: _shelters, ...pet }) => ({
+          ...pet,
+          ...(scope === 'catalog' ? { is_favorite: favoriteIds.has(pet.id) } : {}),
+          photos: (pet_photos ?? []).map(photo => ({ ...photo, url: photo.provider === 'supabase' && photo.bucket === 'pet-photos' && photo.object_key?.startsWith(`${pet.id}/`) ? signed.get(photo.object_key) ?? null : null, expires_at: photo.provider === 'supabase' && photo.bucket === 'pet-photos' && photo.object_key?.startsWith(`${pet.id}/`) && signed.has(photo.object_key) ? expiresAt : null })),
+        })),
         page, page_size: pageSize, has_more: rows.length > pageSize,
       });
     } catch {

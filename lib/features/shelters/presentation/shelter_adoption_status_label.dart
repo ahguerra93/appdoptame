@@ -1,13 +1,13 @@
-import '../domain/shelter_adoption.dart';
+import '../../../common/domain/adoption_status.dart';
 
-extension ShelterAdoptionStatusLabel on ShelterAdoptionStatus {
+extension ShelterAdoptionStatusLabel on AdoptionStatus {
   String get label => switch (this) {
-    ShelterAdoptionStatus.awaitingVerification => 'En verificación',
-    ShelterAdoptionStatus.pending => 'Pendiente',
-    ShelterAdoptionStatus.inProgress => 'En proceso',
-    ShelterAdoptionStatus.completed => 'Finalizada',
-    ShelterAdoptionStatus.rejected => 'Rechazada',
-    ShelterAdoptionStatus.cancelled => 'Cancelada',
-    ShelterAdoptionStatus.closedUnavailable => 'No disponible',
+    AdoptionStatus.awaitingVerification => 'En verificación',
+    AdoptionStatus.pending => 'Pendiente',
+    AdoptionStatus.inProgress => 'En proceso',
+    AdoptionStatus.completed => 'Finalizada',
+    AdoptionStatus.rejected => 'Rechazada',
+    AdoptionStatus.cancelled => 'Cancelada',
+    AdoptionStatus.closedUnavailable => 'No disponible',
   };
 }

@@ -23,6 +23,18 @@ final class SessionSignedOut extends SessionState {
   const SessionSignedOut();
 }
 
+final class SessionPreparingProfile extends SessionState {
+  const SessionPreparingProfile(this.account);
+
+  final AuthAccount account;
+}
+
+final class SessionProfileUnavailable extends SessionState {
+  const SessionProfileUnavailable(this.account);
+
+  final AuthAccount account;
+}
+
 final class SessionSignedIn extends SessionState {
   const SessionSignedIn(
     this.account, {
@@ -45,12 +57,14 @@ final class SessionCubit extends Cubit<SessionState> {
     this._refreshSession,
     this._signOut,
     this._loadAccountAccess,
+    this._ensureProfile,
   ) : super(const SessionRestoring());
 
   final WatchAccount _watchAccount;
   final RefreshSession _refreshSession;
   final SignOut _signOut;
   final LoadAccountAccess _loadAccountAccess;
+  final EnsureProfile _ensureProfile;
   StreamSubscription<AuthAccount?>? _subscription;
   Object? _accessRequest;
 
@@ -68,11 +82,44 @@ final class SessionCubit extends Cubit<SessionState> {
     if (account == null) {
       _accessRequest = null;
       emit(const SessionSignedOut());
-    } else if (state is! SessionSignedIn ||
-        (state as SessionSignedIn).account != account) {
-      _accessRequest = null;
+      return;
+    }
+
+    final currentAccount = switch (state) {
+      SessionPreparingProfile(:final account) ||
+      SessionProfileUnavailable(:final account) ||
+      SessionSignedIn(:final account) => account,
+      _ => null,
+    };
+    if (currentAccount != account) {
+      unawaited(_prepareProfile(account));
+    }
+  }
+
+  Future<void> _prepareProfile(AuthAccount account) async {
+    _accessRequest = null;
+    final preparing = SessionPreparingProfile(account);
+    emit(preparing);
+    try {
+      await _ensureProfile(account.id).timeout(
+        const Duration(seconds: 10),
+        onTimeout: () => throw AuthFailure.connection,
+      );
+    } on AuthFailure {
+      if (!isClosed && identical(state, preparing)) {
+        emit(SessionProfileUnavailable(account));
+      }
+      return;
+    }
+    if (!isClosed && identical(state, preparing)) {
       emit(SessionSignedIn(account));
       unawaited(refreshAccess());
+    }
+  }
+
+  Future<void> retryProfile() async {
+    if (state case SessionProfileUnavailable(:final account)) {
+      await _prepareProfile(account);
     }
   }
 

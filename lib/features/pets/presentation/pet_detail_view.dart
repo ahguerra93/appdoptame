@@ -20,7 +20,7 @@ class PetDetailView extends StatelessWidget {
 
   final String name;
   final Widget cover;
-  final String shelterName;
+  final String? shelterName;
   final String actionLabel;
   final VoidCallback onBack;
   final VoidCallback? onAction;
@@ -123,29 +123,31 @@ class PetDetailView extends StatelessWidget {
                       ),
                     ],
                     const SizedBox(height: AppDimens.space24),
-                    _DetailCard(
-                      child: Row(
-                        children: [
-                          Icon(Icons.home_rounded, color: scheme.onSurface),
-                          const SizedBox(width: AppDimens.space8),
-                          Expanded(
-                            child: Text.rich(
-                              TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: 'Vive en: ',
-                                    style: theme.textTheme.titleMedium,
-                                  ),
-                                  TextSpan(text: shelterName),
-                                ],
+                    if (shelterName case final nameOfShelter?) ...[
+                      _DetailCard(
+                        child: Row(
+                          children: [
+                            Icon(Icons.home_rounded, color: scheme.onSurface),
+                            const SizedBox(width: AppDimens.space8),
+                            Expanded(
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: 'Vive en: ',
+                                      style: theme.textTheme.titleMedium,
+                                    ),
+                                    TextSpan(text: nameOfShelter),
+                                  ],
+                                ),
+                                style: theme.textTheme.bodyLarge,
                               ),
-                              style: theme.textTheme.bodyLarge,
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: AppDimens.space24),
+                      const SizedBox(height: AppDimens.space24),
+                    ],
                     FilledButton(
                       style: FilledButton.styleFrom(foregroundColor: onAccent),
                       onPressed: onAction,

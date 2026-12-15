@@ -6,22 +6,71 @@ Both read paths are deployed in `appdoptame_dev`. Use the existing Supabase clie
 
 Resolve the approved shelter ID through `findApprovedShelter` in the shelter data layer. Reuse the same shelter selection as the inventory. If the account has no approved shelter, show the existing approval or access screen. With an approved shelter selected, an empty response means there are no matching requests.
 
+### Load current and past shelter requests
+
+Use the same `shelter_adoption_requests` RPC for both lists. Filter by status before pagination.
+
+| List | Supabase statuses |
+| --- | --- |
+| Current requests (**Solicitudes → Todos**) | `awaiting_verification`, `pending`, `in_progress` |
+| Trials only (**En proceso**) | `in_progress` |
+| Past requests | `completed`, `rejected`, `cancelled`, `closed_unavailable` |
+
 ```dart
+final statuses = showPast
+    ? ['completed', 'rejected', 'cancelled', 'closed_unavailable']
+    : ['awaiting_verification', 'pending', 'in_progress'];
+
 final requests = await client
     .rpc('shelter_adoption_requests', params: {'shelter': shelterId})
-    .eq('status', 'pending')
+    .inFilter('status', statuses)
     .order('created_at', ascending: false)
     .order('request_id', ascending: false)
     .range(offset, offset + pageSize - 1);
 ```
 
-Use `pending` for **Solicitudes** in `ShelterRequestsScreen` and `in_progress` for **Perros del refugio → En proceso** in `ShelterDogsScreen`. The RPC returns `request_id`, `pet_id`, `status`, `created_at`, `review_due_at`, and the applicant's first name, surnames, phone, and city. It checks that the caller manages the approved shelter and that each included applicant's verification is approved. Applications awaiting verification stay hidden from the shelter.
+`SupabaseShelterAdoptionRepository` needs `awaiting_verification` in its active filter to show the identity-review queue. To surface past requests in Flutter, extend `ShelterAdoptionFilter` and reuse the paginated query, pet-name lookup and request detail. A past request displays its final status without decision actions. After a decision, refresh the affected lists so closed requests move from current to past.
+
+The RPC returns `request_id`, `pet_id`, `status`, `created_at`, `review_due_at`, and the applicant's first name, surnames, phone, and city. It checks that the caller manages the approved shelter. An application awaiting verification appears once the applicant submits its documents. Phone and city are withheld until identity approval. If the shelter asks for corrections, the application leaves the review queue until the applicant resubmits. The past query sorts by submission date. Sorting by closure date would require adding `closed_at` to the RPC response.
 
 Load dog summaries for the page in one batch from `pets`, with `id`, `name`, and any other displayed fields, using `inFilter('id', petIds)` and `eq('shelter_id', shelterId)`. Deduplicate IDs and skip the pet query on an empty page. Join by `pet_id` in the repository. For `ShelterAdoptionDetailScreen`, load the RPC row by `request_id` with `maybeSingle()`, then load its dog. Use the live status to display the detail and available actions when a request moves between queues.
+
+## Request-specific identity review
+
+On the adoption form, call `submit_adoption_request` with `p_pet_id` and the user's `p_home_visit_consented` choice. A new request starts as `awaiting_verification`. Use its ID when opening or resuming identity capture:
+
+```dart
+final attempt = await client.rpc(
+  'start_adoption_identity',
+  params: {'p_request_id': requestId},
+);
+```
+
+Upload **Foto con ID** and **Identificación oficial** to the private `identity-documents` bucket. Use `<account-id>/<attempt-id>/<filename>` as the object key. Insert one `identity_documents` row per file with `verification_id`, `document_type` (`photo_with_id` or `official_id`), `provider: 'supabase'`, `bucket: 'identity-documents'` and `object_key`. After both are uploaded and registered, call `submit_identity_verification` with `p_verification_id: attemptId`. A rejected attempt stays in the record, and calling `start_adoption_identity` on the same request creates a new draft. On the adopter's request detail, read `verification_id` from `adoption_requests` and load that attempt's status and rejection reason.
+
+In `ShelterAdoptionDetailScreen`, show **Verificación de identidad** for `awaiting_verification` rows. Query `identity_verifications` by `adoption_request_id` and `status = 'pending'` for the attempt ID, then read its `identity_documents` by `verification_id`. Fetch the private images on demand with the signed-in reviewer and keep any signed URLs short-lived. The shelter's document access ends after the decision or request closure. Keep document paths and signed URLs out of debug logs.
+
+```dart
+await client.rpc(
+  'review_adoption_identity',
+  params: {
+    'p_request_id': requestId,
+    'p_verification_id': attemptId,
+    'p_approved': approved,
+    if (!approved) 'p_rejection_reason': reason,
+  },
+);
+```
+
+Refresh the detail and queue after review. Approval moves only this request to `pending`, where the existing adoption decision actions become available. Rejection requires a correction reason and leaves the request in `awaiting_verification`. `accept_adoption` starts the trial and reserves the pet. Requests already approved or in progress before this change keep their existing status.
 
 ## Adopter view
 
 Read the current account's rows from `adoption_requests`. Row-level security limits reads to the applicant even if the account also manages a shelter. Embed the pet on the same request. The pet policy allows applicants to read pets attached to their requests after those pets leave the public catalog.
+
+### Load the adopter's En proceso tab
+
+Use the account ID from `SessionCubit`. For **Favoritos → En proceso** in `FavoritePetsScreen`, load active applications so adopters can track them from identity verification through the trial period.
 
 ```dart
 final requests = await client
@@ -31,12 +80,15 @@ final requests = await client
       pet:pets!adoption_requests_pet_id_fkey(id, name)
     ''')
     .eq('applicant_id', accountId)
+    .inFilter('status', ['awaiting_verification', 'pending', 'in_progress'])
     .order('created_at', ascending: false)
     .order('id', ascending: false)
     .range(offset, offset + pageSize - 1);
 ```
 
-Use the account ID from `SessionCubit`. Start by connecting **Favoritos → En proceso** in `FavoritePetsScreen` to the active requests: `awaiting_verification`, `pending`, and `in_progress`. Apply the status filter before pagination. Keep the adopter's list and detail models able to display terminal states when adding history. Use the request ID to load a detail row with the same projection and `maybeSingle()`. **AdoptionOverviewScreen** is the start of the application flow. A request detail shows the status of an existing application.
+For a view that shows only shelter-approved trial periods, replace `inFilter` with `.eq('status', 'in_progress')` in the same query. Use the server's `review_due_at` for the trial deadline. Keep the embedded pet from `pets` so the dog still appears in the adopter's request after reservation removes it from `available_pets`.
+
+Use the request ID to load a detail row with the same projection and `maybeSingle()`. Keep the adopter's list and detail models able to display terminal states when adding history. **AdoptionOverviewScreen** is the start of the application flow. A request detail shows the status of an existing application.
 
 If the adopter detail includes a timeline, query `adoption_status_history` by `request_id` for `from_status`, `to_status`, and `changed_at`. Its policy grants the applicant access through their own request. The shelter RPC exposes the current status and review deadline.
 
@@ -44,7 +96,7 @@ If the adopter detail includes a timeline, query `adoption_status_history` by `r
 
 | Supabase status | Adopter view | Shelter view |
 | --- | --- | --- |
-| `awaiting_verification` | Identity verification required or under review | Hidden |
+| `awaiting_verification` | Identity capture, review, or corrections | Submitted identity reviews only |
 | `pending` | Awaiting the shelter's decision | **Solicitudes** |
 | `in_progress` | Trial period, with the server's `review_due_at` | **En proceso** |
 | `completed` | Adoption completed | Completed history, if shown |
@@ -58,6 +110,6 @@ If the adopter detail includes a timeline, query `adoption_status_history` by `r
 
 ## Verification
 
-Use the [existing dev QA accounts](tests/README.md). Check that a representative sees only verified requests for their own shelter, including the correct split between pending and in-progress requests. Check that an adopter sees only their own applications, including an application awaiting verification and a request whose dog has left the public catalog. Exercise empty lists, retry, stale status after a decision, and account switching. Use the production router with fake dependencies in Flutter tests.
+Use the [existing dev QA accounts](tests/README.md). Check that a representative sees submitted identity reviews and verified requests only for their own shelter, and that terminal requests appear in the past list after a decision where the applicant identity was approved. Check that an adopter sees only their own applications, including an application awaiting verification and a request whose dog has left the public catalog. Exercise empty lists, retry, stale status after a decision, and account switching. Use the production router with fake dependencies in Flutter tests.
 
 Supabase Dart reference: [RPC](https://supabase.com/docs/reference/dart/rpc) and [selecting related rows](https://supabase.com/docs/reference/dart/select).

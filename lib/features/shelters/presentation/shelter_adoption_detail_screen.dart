@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../common/app_dimens.dart';
+import '../../../common/domain/adoption_status.dart';
 import '../../../di/di.dart';
 import '../../auth/domain/account_access.dart';
 import '../../auth/presentation/cubit/session_cubit.dart';
@@ -163,8 +164,7 @@ class _AdoptionDetailContentState extends State<_AdoptionDetailContent> {
           ),
         ),
         Text(adoption.status.label),
-        if (adoption.status == ShelterAdoptionStatus.inProgress &&
-            deadline != null)
+        if (adoption.status == AdoptionStatus.inProgress && deadline != null)
           Text('Fecha límite de revisión: ${_formatDate(deadline)}'),
         const SizedBox(height: AppDimens.space24),
         PreviewCardSurface(
@@ -197,7 +197,7 @@ class _AdoptionDetailContentState extends State<_AdoptionDetailContent> {
           const Text(
             'La decisión no se pudo aplicar. Revisa el estado actual.',
           ),
-        if (adoption.status == ShelterAdoptionStatus.pending) ...[
+        if (adoption.status == AdoptionStatus.pending) ...[
           FilledButton(
             onPressed: actionsDisabled
                 ? null
@@ -212,7 +212,7 @@ class _AdoptionDetailContentState extends State<_AdoptionDetailContent> {
             child: const Text('Rechazar'),
           ),
         ],
-        if (adoption.status == ShelterAdoptionStatus.inProgress)
+        if (adoption.status == AdoptionStatus.inProgress)
           FilledButton(
             onPressed: actionsDisabled
                 ? null

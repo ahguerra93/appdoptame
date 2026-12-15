@@ -19,6 +19,36 @@ final class SignIn {
       _repository.signIn(email: email, password: password);
 }
 
+final class SignInWithGoogle {
+  const SignInWithGoogle(this._repository);
+
+  final AuthRepository _repository;
+
+  Future<void> call() => _repository.signInWithGoogle();
+
+  Stream<GoogleSignInIssue> watchIssues() =>
+      _repository.watchGoogleSignInIssues();
+}
+
+final class SignUp {
+  const SignUp(this._repository);
+
+  final AuthRepository _repository;
+
+  Future<SignUpOutcome> call({
+    required String email,
+    required String password,
+  }) => _repository.signUp(email: email.trim(), password: password);
+}
+
+final class EnsureProfile {
+  const EnsureProfile(this._repository);
+
+  final AuthRepository _repository;
+
+  Future<void> call(String accountId) => _repository.ensureProfile(accountId);
+}
+
 final class SignOut {
   const SignOut(this._repository);
 
