@@ -25,6 +25,8 @@ begin
     assert not has_function_privilege('anon', 'public.start_adoption_identity(uuid)', 'EXECUTE');
     assert not has_function_privilege('anon', 'public.review_adoption_identity(uuid,uuid,boolean,text)', 'EXECUTE');
 
+    update public.profiles set city = 'Santa Cruz', department = 'santa_cruz' where id = applicant;
+
     insert into public.pets (shelter_id, name, age_group, sex, size, listing_status)
     values (shelter_a, 'QA Request Identity A', 'adult', 'male', 'medium', 'listed') returning id into pet_a;
     insert into public.pets (shelter_id, name, age_group, sex, size, listing_status)

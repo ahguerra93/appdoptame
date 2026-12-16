@@ -37,6 +37,8 @@ Load dog summaries for the page in one batch from `pets`, with `id`, `name`, and
 
 ## Request-specific identity review
 
+See the [Flutter adoption identity guide](flutter-adoption-identity.md) for the complete capture, upload, and review flow.
+
 On the adoption form, call `submit_adoption_request` with `p_pet_id` and the user's `p_home_visit_consented` choice. A new request starts as `awaiting_verification`. Use its ID when opening or resuming identity capture:
 
 ```dart

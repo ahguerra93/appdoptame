@@ -1,18 +1,26 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:appdoptame/common/widgets/app_tab_bar.dart';
 import 'package:appdoptame/common/widgets/blue_section_header.dart';
 import 'package:appdoptame/config/routing/router.dart';
+import 'package:appdoptame/features/admin/domain/admin_identity_review.dart';
 import 'package:appdoptame/features/admin/domain/admin_shelter_repository.dart';
 import 'package:appdoptame/features/admin/domain/admin_shelter_request.dart';
+import 'package:appdoptame/features/admin/presentation/cubit/admin_identity_review_cubit.dart';
+import 'package:appdoptame/features/auth/domain/account_access.dart';
 import 'package:appdoptame/features/auth/domain/auth_account.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import 'support/fake_admin_shelters.dart';
 import 'support/fake_auth.dart';
+
+const _requestLocation = '${AppRoutes.adminShelters}/huellas';
+const _identityLocation = '$_requestLocation/${AppRoutes.adminIdentityReview}';
 
 void main() {
   setUpAll(() async {
@@ -86,8 +94,9 @@ void main() {
     tester,
   ) async {
     final approval = Completer<void>();
-    final repository = FakeAdminShelterRepository()
-      ..onApprove = (_) => approval.future;
+    final repository = FakeAdminShelterRepository(
+      shelters: [pendingShelter.copyWith(postalCode: '101')],
+    )..onApprove = (_) => approval.future;
     final router = await _open(
       tester,
       AppRoutes.adminShelters,
@@ -97,12 +106,14 @@ void main() {
     expect(find.text('Datos del refugio'), findsOneWidget);
     expect(find.text('huellas@example.test'), findsOneWidget);
     expect(find.text('Calle Huellas, La Paz'), findsOneWidget);
+    expect(find.text('Código postal'), findsNothing);
+    expect(find.text('101'), findsNothing);
     expect(find.text('Verificación del representante'), findsOneWidget);
     expect(find.text('Aprobada'), findsOneWidget);
-    expect(find.byType(Image), findsNothing);
 
     final button = find.widgetWithText(FilledButton, 'Aprobar');
     await Scrollable.ensureVisible(tester.element(button));
+    await tester.pumpAndSettle();
     await tester.tap(button);
     await tester.pump();
     expect(tester.widget<FilledButton>(button).onPressed, isNull);
@@ -124,11 +135,7 @@ void main() {
     'A direct link shows why an unverified shelter cannot be approved',
     (tester) async {
       final repository = FakeAdminShelterRepository(
-        shelters: [
-          pendingShelter.copyWith(
-            verificationStatus: RepresentativeVerificationStatus.pending,
-          ),
-        ],
+        shelters: [pendingIdentityShelter],
       );
       await _open(
         tester,
@@ -183,6 +190,227 @@ void main() {
       expect(find.text('No hay solicitudes actuales.'), findsOneWidget);
     },
   );
+
+  testWidgets('Identity review opens both images and refreshes the shelter', (
+    tester,
+  ) async {
+    final approval = Completer<void>();
+    var approvalAttempts = 0;
+    final repository = _identityRepository()
+      ..onApproveIdentity = (_) async {
+        if (approvalAttempts++ == 0) throw Exception('Offline');
+        return approval.future;
+      };
+    final router = await _open(
+      tester,
+      _requestLocation,
+      repository: repository,
+    );
+    expect(repository.identityReads, isEmpty);
+    final tile = find.widgetWithText(
+      ListTile,
+      'Verificación del representante',
+    );
+    await Scrollable.ensureVisible(tester.element(tile));
+    await tester.pumpAndSettle();
+    await tester.tap(tile);
+    await tester.pump();
+    await _waitForIdentityImages(tester);
+
+    expect(find.byIcon(Icons.zoom_in_rounded), findsNothing);
+    for (final (label, ratio) in [
+      ('Foto con ID', 12 / 8),
+      ('Identificación oficial', 4 / 12),
+    ]) {
+      final card = find.ancestor(
+        of: find.text(label),
+        matching: find.byType(Card),
+      );
+      final preview = find.descendant(of: card, matching: find.byType(Image));
+      await _tap(tester, preview);
+      final dialog = find.byType(Dialog);
+      await _waitForImageWork(tester, () => dialog.evaluate().isEmpty);
+      expect(dialog, findsOneWidget);
+      final viewer = tester.widget<InteractiveViewer>(
+        find.byType(InteractiveViewer),
+      );
+      expect(viewer.maxScale, greaterThan(1));
+      final viewport = tester.getSize(find.byType(InteractiveViewer));
+      expect(viewport.aspectRatio, closeTo(ratio, 0.01));
+      expect(viewport.width, lessThan(390));
+      expect(viewport.height, lessThan(740));
+      if (ratio > 1) expect(viewport.width, closeTo(390 - 32, 1));
+      expect(find.text('Verificación de identidad'), findsOneWidget);
+      await _tap(tester, find.byType(CloseButton));
+      expect(dialog, findsNothing);
+    }
+    expect(repository.identityReads, ['huellas']);
+
+    final button = find.widgetWithText(FilledButton, 'Aprobar identidad');
+    await _tap(tester, button);
+    expect(
+      find.text('No pudimos aprobar la identidad. Inténtalo de nuevo.'),
+      findsOneWidget,
+    );
+    await Scrollable.ensureVisible(tester.element(button));
+    await tester.tap(button);
+    await tester.pump();
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    expect(repository.identityApprovals, [
+      'huellas-identity',
+      'huellas-identity',
+    ]);
+    expect(repository.approvals, isEmpty);
+
+    approval.complete();
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, _requestLocation);
+    expect(find.text('Identidad aprobada.'), findsOneWidget);
+    expect(tester.widget<ListTile>(tile).onTap, isNull);
+    expect(find.text('Aprobada'), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Aprobar'))
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('An open ID image closes when the admin session changes', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository.signedIn();
+    await _open(
+      tester,
+      _identityLocation,
+      repository: _identityRepository(),
+      auth: auth,
+      settle: false,
+    );
+    await _waitForIdentityImages(tester);
+    await _tap(tester, find.text('Foto con ID'));
+    final dialog = find.byType(Dialog);
+    await _waitForImageWork(tester, () => dialog.evaluate().isEmpty);
+    expect(dialog, findsOneWidget);
+
+    auth.setAccount(null);
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+    expect(find.byType(InteractiveViewer), findsNothing);
+  });
+
+  testWidgets('Direct identity links require an admin and a pending attempt', (
+    tester,
+  ) async {
+    final repository = FakeAdminShelterRepository();
+    final auth = FakeAuthRepository.signedIn()
+      ..checkAccess = (_) async => const AccountAccess(permissions: {});
+    final router = await _open(
+      tester,
+      _identityLocation,
+      repository: repository,
+      auth: auth,
+    );
+    expect(router.state.uri.path, AppRoutes.home);
+    expect(repository.identityReads, isEmpty);
+
+    auth.checkAccess = (_) async =>
+        const AccountAccess(permissions: {AccountPermission.admin});
+    auth.setAccount(
+      const AuthAccount(id: 'admin', email: 'admin@example.test'),
+    );
+    await tester.pumpAndSettle();
+    router.go(_identityLocation);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Esta verificación ya no está disponible para revisión.'),
+      findsOneWidget,
+    );
+    expect(find.text('Aprobar identidad'), findsNothing);
+  });
+
+  testWidgets(
+    'A direct pending review with missing images cannot be approved',
+    (tester) async {
+      final repository = FakeAdminShelterRepository(
+        shelters: [pendingIdentityShelter],
+      );
+      await _open(tester, _identityLocation, repository: repository);
+      expect(find.text('Imagen no disponible'), findsNWidgets(2));
+      final button = find.widgetWithText(FilledButton, 'Aprobar identidad');
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      await _tap(tester, find.text('Reintentar imágenes'));
+      expect(repository.identityReads, ['huellas', 'huellas']);
+    },
+  );
+
+  testWidgets('A concurrent identity decision reloads review eligibility', (
+    tester,
+  ) async {
+    final repository = _identityRepository();
+    repository.onApproveIdentity = (_) async {
+      repository.entries['huellas'] = pendingShelter;
+      throw const AdminShelterReviewConflict();
+    };
+    await _open(
+      tester,
+      _identityLocation,
+      repository: repository,
+      settle: false,
+    );
+    await _waitForIdentityImages(tester);
+    await _tap(tester, find.text('Aprobar identidad'));
+    expect(repository.identityReads, ['huellas', 'huellas']);
+    expect(
+      find.text('Esta verificación ya no está disponible para revisión.'),
+      findsOneWidget,
+    );
+    await _tap(tester, find.byType(BackButton));
+    expect(find.text('Aprobada'), findsOneWidget);
+  });
+
+  testWidgets('Photo errors leave details visible and allow retry', (
+    tester,
+  ) async {
+    var reads = 0;
+    final repository = FakeAdminShelterRepository()
+      ..onLoadPhotos = (_) async {
+        if (++reads == 1) throw Exception('Offline');
+        return [];
+      };
+    await _open(tester, _requestLocation, repository: repository);
+    expect(find.text('Datos del refugio'), findsOneWidget);
+    expect(
+      find.text('No pudimos cargar las fotos del refugio.'),
+      findsOneWidget,
+    );
+    await _tap(tester, find.text('Reintentar fotos'));
+    expect(find.text('Sin fotos del refugio'), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Aprobar'))
+          .onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('The shelter banner pages through registered photos', (
+    tester,
+  ) async {
+    final repository = FakeAdminShelterRepository()
+      ..onLoadPhotos = (_) async => [
+        for (final name in ['cover', 'yard'])
+          AdminShelterPhoto(
+            url: Uri.parse('https://example.test/$name.jpg'),
+            expiresAt: DateTime.now().add(const Duration(minutes: 15)),
+          ),
+      ];
+    await _open(tester, _requestLocation, repository: repository);
+    expect(find.text('1 / 2'), findsOneWidget);
+    await tester.drag(find.byType(PageView), const Offset(-320, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 2'), findsOneWidget);
+  });
 
   testWidgets(
     'List retry ignores an old response after selecting another period',
@@ -311,6 +539,43 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+}
+
+FakeAdminShelterRepository _identityRepository() =>
+    FakeAdminShelterRepository(shelters: [pendingIdentityShelter])
+      ..identityImages = {
+        RepresentativeIdentityDocument.photoWithId: base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAIAAABChommAAAAEUlEQVR4nGPQqNhCEDGMKgIAhu9/geCxoAoAAAAASUVORK5CYII=',
+        ),
+        RepresentativeIdentityDocument.officialId: base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAMCAIAAADKwItEAAAAEUlEQVR4nGMIqNgCRwyDiwMApJdHQQrsAN0AAAAASUVORK5CYII=',
+        ),
+      };
+
+Future<void> _waitForIdentityImages(WidgetTester tester) async {
+  await tester.pump();
+  final heading = find.text('Verificación de identidad');
+  final cubit = tester.element(heading).read<AdminIdentityReviewCubit>();
+  await _waitForImageWork(
+    tester,
+    () => cubit.state is AdminIdentityReviewLoading,
+  );
+  expect(cubit.state, isA<AdminIdentityReviewLoaded>());
+}
+
+Future<void> _waitForImageWork(
+  WidgetTester tester,
+  bool Function() isPending,
+) async {
+  final timer = Stopwatch()..start();
+  while (isPending() && timer.elapsed < const Duration(seconds: 5)) {
+    // The engine decodes the image outside the widget test's fake clock.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump();
+  }
+  await tester.pumpAndSettle();
 }
 
 List<String> _requestTitles(WidgetTester tester) => tester

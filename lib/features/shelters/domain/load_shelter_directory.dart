@@ -7,5 +7,5 @@ final class LoadShelterDirectory {
   final ShelterDirectoryRepository _repository;
 
   Future<List<ShelterDirectoryEntry>> call() =>
-      _repository.loadPage(offset: 0, pageSize: 12);
+      _repository.loadPage(page: 0, pageSize: 12);
 }

@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../config/routing/router.dart';
 import 'bimba_preview.dart';
 import 'pet_attribute_chip.dart';
 import 'pet_detail_view.dart';
@@ -84,11 +82,6 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
         ),
       ],
       onBack: () => Navigator.of(context).pop(),
-      actionLabel: 'Adoptar',
-      onAction: () => context.pushNamed(
-        AppRoutes.adoptionOverviewName,
-        pathParameters: {AppRoutes.petId: AppRoutes.bimba},
-      ),
     );
   }
 }

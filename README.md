@@ -36,6 +36,8 @@ See the [Flutter user registration guide](supabase/flutter-user-registration.md)
 
 See the [Flutter adoption requests guide](supabase/flutter-adoption-requests.md) for the shelter queue and the adopter's application list.
 
+See the [Flutter adoption identity guide](supabase/flutter-adoption-identity.md) for document capture, corrections, and shelter review.
+
 See the [Flutter shelter directory guide](supabase/flutter-shelter-directory.md) for the **Refugios** carousel and its Supabase prerequisite.
 
 See the [Flutter shelter registration guide](supabase/flutter-shelter-registration.md) for identity capture and admin review tied to a registration.

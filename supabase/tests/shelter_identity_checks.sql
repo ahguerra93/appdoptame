@@ -5,6 +5,7 @@ do $$
 declare
     representative uuid := (select id from auth.users where email = 'appdoptame-shelter-a@example.com');
     other_representative uuid := (select id from auth.users where email = 'appdoptame-shelter-b@example.com');
+    new_representative uuid := (select id from auth.users where email = 'appdoptame-adopter-a@example.com');
     administrator uuid := (select id from auth.users where email = 'appdoptame-admin@example.com');
     registration uuid;
     second_registration uuid;
@@ -14,26 +15,76 @@ declare
     rejected_attempt uuid;
     document public.identity_document_type;
     object_path text;
+    shelter_photo_path text;
+    readiness jsonb;
+    saved_shelter public.shelters;
 begin
-    assert representative is not null and other_representative is not null and administrator is not null;
+    assert representative is not null and other_representative is not null
+        and new_representative is not null and administrator is not null;
     assert not has_function_privilege('anon', 'public.start_shelter_identity(uuid)', 'EXECUTE');
     assert not has_function_privilege('authenticated', 'public.start_identity_verification()', 'EXECUTE');
+    assert not has_function_privilege('anon', 'public.shelter_registration_readiness(uuid)', 'EXECUTE');
+
+    assert not has_function_privilege('anon',
+        'public.save_shelter_registration(text,text,text,text,text,public.bolivia_department,text,uuid)', 'EXECUTE');
 
     select id into strict legacy_identity from public.identity_verifications
     where profile_id = representative and adoption_request_id is null and shelter_id is null and status = 'approved';
 
     insert into public.identity_verifications (profile_id)
     values (representative) returning id into standalone_draft;
+    update public.profiles set department = 'santa_cruz' where id = representative;
 
     insert into public.shelters (representative_id, name, contact_email, phone, address, city)
     values (representative, 'QA Registration Identity A', 'qa-identity-a@example.com', '+12025550101', 'QA Address', 'Santa Cruz')
     returning id into registration;
-    insert into public.shelters (representative_id, name, contact_email, phone, address, city)
-    values (representative, 'QA Registration Identity B', 'qa-identity-b@example.com', '+12025550102', 'QA Address', 'Santa Cruz')
+    insert into public.shelters (representative_id, name, contact_email, phone, address, city, created_at)
+    values (representative, 'QA Registration Identity B', 'qa-identity-b@example.com', '+12025550102', 'QA Address', 'Santa Cruz', now() - interval '1 minute')
     returning id into second_registration;
 
     set local role authenticated;
+    perform set_config('request.jwt.claim.sub', gen_random_uuid()::text, true);
+    readiness := public.shelter_registration_readiness();
+    assert readiness = '{"shelter_id":null,"shelter_status":null,"profile_completed":false,"identity_verified":false,"shelter_data_completed":false,"shelter_photos_completed":false,"ready_for_review":false}'::jsonb;
+    perform set_config('request.jwt.claim.sub', new_representative::text, true);
+    if (public.shelter_registration_readiness()->>'shelter_id') is null then
+        saved_shelter := public.save_shelter_registration(
+            'QA First Shelter Save', '+59171234567', 'QA Address', 'La Paz'
+        );
+        assert saved_shelter.id is not null and saved_shelter.status = 'pending';
+        assert saved_shelter.representative_id = new_representative and saved_shelter.contact_email is null;
+        assert (public.save_shelter_registration(
+            'QA First Shelter Save', '+59171234567', 'QA Address', 'La Paz'
+        )).id = saved_shelter.id;
+    end if;
     perform set_config('request.jwt.claim.sub', representative::text, true);
+    saved_shelter := public.save_shelter_registration(
+        'QA Registration Identity A', '+12025550101', 'QA Address', 'Santa Cruz',
+        p_contact_email => ' ', p_department => 'santa_cruz'
+    );
+    assert saved_shelter.id = registration and saved_shelter.contact_email is null;
+    assert saved_shelter.department = 'santa_cruz';
+    assert (public.save_shelter_registration(
+        'QA Registration Identity A', '+12025550101', 'QA Address', 'Santa Cruz',
+        p_department => 'santa_cruz'
+    )).id = registration;
+    begin
+        perform set_config('request.jwt.claim.sub', other_representative::text, true);
+        perform public.save_shelter_registration(
+            'QA Unauthorized', '+12025550101', 'QA Address', 'Santa Cruz', p_shelter_id => registration
+        );
+        raise exception 'Another representative could save this shelter';
+    exception when insufficient_privilege then null;
+    end;
+    perform set_config('request.jwt.claim.sub', representative::text, true);
+    readiness := public.shelter_registration_readiness(registration);
+    assert readiness = jsonb_build_object(
+        'shelter_id', registration, 'shelter_status', 'pending',
+        'profile_completed', true, 'identity_verified', false,
+        'shelter_data_completed', true, 'shelter_photos_completed', false, 'ready_for_review', false
+    );
+    assert public.shelter_registration_readiness() = readiness;
+    assert public.shelter_registration_readiness(null) = readiness;
     begin
         perform public.submit_identity_verification(standalone_draft);
         raise exception 'Standalone verification could be submitted';
@@ -59,6 +110,8 @@ begin
     end;
 
     perform set_config('request.jwt.claim.sub', other_representative::text, true);
+    assert (public.shelter_registration_readiness(registration)->>'shelter_id') is null;
+    assert (public.shelter_registration_readiness()->>'shelter_id') is distinct from registration::text;
     begin
         perform public.start_shelter_identity(registration);
         raise exception 'Another representative could start identity capture';
@@ -115,6 +168,64 @@ begin
     end loop;
 
     assert (select status = 'pending' from public.shelters where id = registration);
+    perform set_config('request.jwt.claim.sub', representative::text, true);
+    readiness := public.shelter_registration_readiness(registration);
+    assert (readiness->>'identity_verified')::boolean;
+    assert not (readiness->>'ready_for_review')::boolean;
+    perform set_config('request.jwt.claim.sub', administrator::text, true);
+    begin
+        perform public.review_shelter(registration, true);
+        raise exception 'Shelter was approved without a photo';
+    exception when invalid_parameter_value then null;
+    end;
+
+    shelter_photo_path := registration::text || '/qa-shelter-cover.png';
+    perform set_config('request.jwt.claim.sub', other_representative::text, true);
+    begin
+        insert into storage.objects (bucket_id, name) values ('shelter-photos', shelter_photo_path);
+        raise exception 'Another representative could upload a shelter photo';
+    exception when insufficient_privilege then null;
+    end;
+    perform set_config('request.jwt.claim.sub', representative::text, true);
+    begin
+        insert into public.shelter_photos (shelter_id, provider, bucket, object_key, sort_order)
+        values (registration, 'supabase', 'shelter-photos', shelter_photo_path, 0);
+        raise exception 'Photo metadata could be registered without a file';
+    exception when insufficient_privilege then null;
+    end;
+    insert into storage.objects (bucket_id, name) values ('shelter-photos', shelter_photo_path);
+    assert not (public.shelter_registration_readiness(registration)->>'shelter_photos_completed')::boolean;
+    begin
+        insert into public.shelter_photos (shelter_id, provider, bucket, object_key, sort_order)
+        values (registration, 'supabase', 'shelter-photos', shelter_photo_path, 5);
+        raise exception 'Out-of-range photo position accepted';
+    exception when check_violation then null;
+    end;
+    insert into public.shelter_photos (shelter_id, provider, bucket, object_key, sort_order)
+    values (registration, 'supabase', 'shelter-photos', shelter_photo_path, 0);
+    assert (public.shelter_registration_readiness(registration)->>'ready_for_review')::boolean;
+    perform set_config('request.jwt.claim.sub', other_representative::text, true);
+    assert not exists (select 1 from public.shelter_photos where shelter_id = registration);
+    assert not exists (select 1 from storage.objects where bucket_id = 'shelter-photos' and name = shelter_photo_path);
+    perform set_config('request.jwt.claim.sub', administrator::text, true);
+    assert exists (select 1 from public.shelter_photos where shelter_id = registration);
+    assert exists (select 1 from storage.objects where bucket_id = 'shelter-photos' and name = shelter_photo_path);
+
+    perform set_config('request.jwt.claim.sub', representative::text, true);
+    assert not (public.shelter_registration_readiness(second_registration)->>'identity_verified')::boolean;
+    assert not (public.shelter_registration_readiness(second_registration)->>'ready_for_review')::boolean;
+    update public.shelters set city = ' ' where id = registration;
+    readiness := public.shelter_registration_readiness(registration);
+    assert not (readiness->>'shelter_data_completed')::boolean;
+    assert not (readiness->>'ready_for_review')::boolean;
+    update public.shelters set city = 'Santa Cruz' where id = registration;
+    update public.profiles set address = null where id = representative;
+    readiness := public.shelter_registration_readiness(registration);
+    assert not (readiness->>'profile_completed')::boolean;
+    assert not (readiness->>'ready_for_review')::boolean;
+    update public.profiles set address = 'QA Address' where id = representative;
+
+    perform set_config('request.jwt.claim.sub', administrator::text, true);
     begin
         perform public.review_shelter(second_registration, true);
         raise exception 'Identity approved for another registration was reused';
@@ -122,6 +233,20 @@ begin
     end;
     assert (public.review_shelter(registration, true)).status = 'approved';
     assert (public.review_shelter(registration, true)).status = 'approved';
+    perform set_config('request.jwt.claim.sub', other_representative::text, true);
+    assert exists (select 1 from public.shelter_photos where shelter_id = registration);
+    assert exists (select 1 from storage.objects where bucket_id = 'shelter-photos' and name = shelter_photo_path);
+    delete from public.shelter_photos where shelter_id = registration;
+    assert not found;
+    perform set_config('request.jwt.claim.sub', representative::text, true);
+    assert not (public.shelter_registration_readiness(registration)->>'ready_for_review')::boolean;
+    assert (public.shelter_registration_readiness()->>'shelter_id') = second_registration::text;
+    perform set_config('request.jwt.claim.sub', administrator::text, true);
+    perform public.review_shelter(second_registration, false, 'QA rejected');
+    perform set_config('request.jwt.claim.sub', representative::text, true);
+    readiness := public.shelter_registration_readiness();
+    assert (readiness->>'shelter_id') = registration::text;
+    assert (readiness->>'shelter_status') = 'approved';
 end
 $$;
 

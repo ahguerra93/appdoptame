@@ -9,8 +9,8 @@ class PetDetailView extends StatelessWidget {
     required this.name,
     required this.cover,
     required this.shelterName,
-    required this.actionLabel,
     required this.onBack,
+    this.actionLabel,
     this.onAction,
     this.coverAction,
     this.summary,
@@ -21,7 +21,7 @@ class PetDetailView extends StatelessWidget {
   final String name;
   final Widget cover;
   final String? shelterName;
-  final String actionLabel;
+  final String? actionLabel;
   final VoidCallback onBack;
   final VoidCallback? onAction;
   final Widget? coverAction;
@@ -148,11 +148,14 @@ class PetDetailView extends StatelessWidget {
                       ),
                       const SizedBox(height: AppDimens.space24),
                     ],
-                    FilledButton(
-                      style: FilledButton.styleFrom(foregroundColor: onAccent),
-                      onPressed: onAction,
-                      child: Text(actionLabel),
-                    ),
+                    if (actionLabel case final label?)
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          foregroundColor: onAccent,
+                        ),
+                        onPressed: onAction,
+                        child: Text(label),
+                      ),
                     const SizedBox(height: AppDimens.space16),
                   ],
                 ),

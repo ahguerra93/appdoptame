@@ -1,6 +1,8 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../domain/load_shelter_cover.dart';
 import '../domain/shelter_directory_entry.dart';
+import 'list_shelters_function.dart';
 
 part 'shelter_directory_row.freezed.dart';
 
@@ -12,6 +14,7 @@ abstract class ShelterDirectoryRow with _$ShelterDirectoryRow {
     required String id,
     required String name,
     required String city,
+    ShelterCover? cover,
   }) = _ShelterDirectoryRow;
 
   factory ShelterDirectoryRow.fromResponse(Map<String, dynamic> row) {
@@ -20,11 +23,16 @@ abstract class ShelterDirectoryRow with _$ShelterDirectoryRow {
       'name': final String name,
       'city': final String city,
     }) {
-      return ShelterDirectoryRow(id: id, name: name, city: city);
+      return ShelterDirectoryRow(
+        id: id,
+        name: name,
+        city: city,
+        cover: shelterCoverFromResponse(row['photos']),
+      );
     }
     throw const FormatException('Invalid shelter directory entry');
   }
 
   ShelterDirectoryEntry toEntity() =>
-      ShelterDirectoryEntry(id: id, name: name, city: city);
+      ShelterDirectoryEntry(id: id, name: name, city: city, cover: cover);
 }

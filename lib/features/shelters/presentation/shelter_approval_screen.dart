@@ -11,8 +11,8 @@ class ShelterApprovalScreen extends StatelessWidget {
   Widget build(BuildContext context) => ShelterOnboardingStep(
     title: 'En espera de aprobación',
     description:
-        'Vista previa del estado que verás mientras se revisa la '
-        'solicitud de tu refugio.',
+        'Ya recibimos tus documentos. Por ahora, solo queda esperar '
+        'el resultado de la revisión.',
     children: [
       FilledButton(
         onPressed: () => context.go(AppRoutes.home),

@@ -1,11 +1,14 @@
 import 'dart:async';
 
 import 'package:appdoptame/config/routing/router.dart';
+import 'package:appdoptame/features/admin/presentation/admin_review_screens.dart';
 import 'package:appdoptame/features/auth/domain/account_access.dart';
 import 'package:appdoptame/features/auth/domain/auth_account.dart';
 import 'package:appdoptame/features/auth/domain/auth_repository.dart';
 import 'package:appdoptame/features/auth/presentation/login_screen.dart';
+import 'package:appdoptame/features/auth/presentation/session_screen.dart';
 import 'package:appdoptame/features/pets/presentation/home_screen.dart';
+import 'package:appdoptame/features/shelters/presentation/shelter_requests_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -26,18 +29,70 @@ const _shelterSwitch = 'Cambiar a la vista de refugio';
 const _adminSwitch = 'Cambiar a la vista de administración';
 
 void main() {
-  for (final (label, access) in [
-    ('adopter', _adopter),
-    ('shelter representative', _representative),
-    ('admin', _admin),
-    ('admin and shelter representative', _both),
+  for (final (label, access, landing, content) in [
+    ('adopter', _adopter, AppRoutes.home, HomeScreen),
+    (
+      'shelter representative',
+      _representative,
+      AppRoutes.shelterRequests,
+      ShelterRequestsScreen,
+    ),
+    ('admin', _admin, AppRoutes.adminShelters, AdminRequestsScreen),
+    (
+      'admin and shelter representative',
+      _both,
+      AppRoutes.adminShelters,
+      AdminRequestsScreen,
+    ),
   ]) {
+    testWidgets('$label lands in the matching view after sign-in', (
+      tester,
+    ) async {
+      final pending = Completer<AccountAccess>();
+      final auth = FakeAuthRepository()..checkAccess = (_) => pending.future;
+      auth.authenticate = (_, _) async => _account;
+      final router = await _openApp(tester, auth);
+      await tester.enterText(
+        find.byKey(const Key('emailField')),
+        _account.email,
+      );
+      await tester.enterText(
+        find.byKey(const Key('passwordField')),
+        'password',
+      );
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      final login = find.byKey(const Key('loginButton'));
+      await tester.ensureVisible(login);
+      await tester.tap(login);
+      await tester.pump();
+      await tester.pump();
+      expect(_path(router), AppRoutes.session);
+      expect(find.byType(SessionScreen), findsOneWidget);
+      expect(find.byType(HomeScreen), findsNothing);
+
+      pending.complete(access);
+      await tester.pumpAndSettle();
+
+      expect(_path(router), landing);
+      expect(find.byType(content), findsOneWidget);
+    });
+
     testWidgets('$label gets the matching drawer controls and routes', (
       tester,
     ) async {
       final auth = FakeAuthRepository(account: _account)
         ..checkAccess = (_) async => access;
       final router = await _openApp(tester, auth);
+      expect(_path(router), landing);
+      expect(find.byType(content), findsOneWidget);
+      if (landing != AppRoutes.home) {
+        await tester.tap(find.byTooltip('Perfil'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Cambiar a la vista de adopción'));
+        await tester.pumpAndSettle();
+        expect(_path(router), AppRoutes.home);
+      }
       final canManageShelters = access.allows(AccountPermission.manageShelters);
       final isAdmin = access.allows(AccountPermission.admin);
       await _openHomeDrawer(tester);
@@ -107,16 +162,17 @@ void main() {
     final pending = Completer<AccountAccess>();
     final auth = FakeAuthRepository(account: _account)
       ..checkAccess = (_) => pending.future;
-    final router = await _openApp(tester, auth);
-    router.go(AppRoutes.shelterRequests);
+    final router = await _openApp(tester, auth, settle: false);
+    expect(_path(router), AppRoutes.session);
+    expect(find.byType(SessionScreen), findsOneWidget);
+    expect(find.byType(HomeScreen), findsNothing);
+
+    pending.completeError(AuthFailure.connection);
     await tester.pumpAndSettle();
     expect(_path(router), AppRoutes.home);
     await _openHomeDrawer(tester);
     expect(find.text(_shelterSwitch), findsNothing);
-    expect(find.text('Reintentar'), findsNothing);
-
-    pending.completeError(AuthFailure.connection);
-    await tester.pumpAndSettle();
+    expect(find.text('Reintentar'), findsOneWidget);
     expect(find.text('No pudimos comprobar tu acceso.'), findsOneWidget);
     auth.checkAccess = (_) async => _representative;
     await tester.tap(find.text('Reintentar'));
@@ -183,7 +239,7 @@ void main() {
       final auth = FakeAuthRepository(account: _account)
         ..checkAccess = (account) =>
             account == _account ? pending.future : Future.value(_adopter);
-      final router = await _openApp(tester, auth);
+      final router = await _openApp(tester, auth, settle: false);
 
       auth.setAccount(null);
       await tester.pumpAndSettle();
@@ -237,6 +293,8 @@ void main() {
         ..checkAccess = (_) async => _both;
       final router = await _openApp(tester, auth);
       if (path == AppRoutes.home) {
+        router.go(path);
+        await tester.pumpAndSettle();
         await _openHomeDrawer(tester);
       } else {
         router.go(path);
@@ -257,7 +315,11 @@ void main() {
   }
 }
 
-Future<GoRouter> _openApp(WidgetTester tester, FakeAuthRepository auth) async {
+Future<GoRouter> _openApp(
+  WidgetTester tester,
+  FakeAuthRepository auth, {
+  bool settle = true,
+}) async {
   tester.view.physicalSize = const Size(390, 740);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -265,8 +327,13 @@ Future<GoRouter> _openApp(WidgetTester tester, FakeAuthRepository auth) async {
   addTearDown(auth.dispose);
 
   await tester.pumpWidget(auth.buildApp());
-  await tester.pumpAndSettle();
-  return GoRouter.of(tester.element(find.byType(HomeScreen)));
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
+  return tester.widget<MaterialApp>(find.byType(MaterialApp)).routerConfig!
+      as GoRouter;
 }
 
 Future<void> _openHomeDrawer(WidgetTester tester) async {

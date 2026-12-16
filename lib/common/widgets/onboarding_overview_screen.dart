@@ -13,12 +13,20 @@ class OnboardingOverviewScreen extends StatelessWidget {
     required this.description,
     required this.steps,
     required this.onStart,
+    this.actionLabel = 'Comenzar',
+    this.currentStepIndex = 0,
+    this.completedStepIndexes = const {},
+    this.checklistPlaceholder,
   });
 
   final String title;
   final String description;
   final List<String> steps;
-  final VoidCallback onStart;
+  final VoidCallback? onStart;
+  final String actionLabel;
+  final int? currentStepIndex;
+  final Set<int> completedStepIndexes;
+  final Widget? checklistPlaceholder;
 
   @override
   Widget build(BuildContext context) {
@@ -90,27 +98,39 @@ class OnboardingOverviewScreen extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                             vertical: AppDimens.space32,
                           ),
-                          child: Column(
-                            children: [
-                              for (var index = 0; index < steps.length; index++)
-                                _OnboardingStep(
-                                  number: index + 1,
-                                  label: steps[index],
-                                  hasNext: index + 1 < steps.length,
-                                ),
-                            ],
-                          ),
+                          child:
+                              checklistPlaceholder ??
+                              Column(
+                                children: [
+                                  for (
+                                    var index = 0;
+                                    index < steps.length;
+                                    index++
+                                  )
+                                    _OnboardingStep(
+                                      number: index + 1,
+                                      label: steps[index],
+                                      hasNext: index + 1 < steps.length,
+                                      isCurrent: index == currentStepIndex,
+                                      isCompleted: completedStepIndexes
+                                          .contains(index),
+                                    ),
+                                ],
+                              ),
                         ),
-                        FilledButton(
-                          style: FilledButton.styleFrom(
-                            foregroundColor:
-                                theme.brightness == Brightness.light
-                                ? scheme.onSurface
-                                : scheme.onPrimary,
+                        if (onStart == null)
+                          const SizedBox.shrink()
+                        else
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              foregroundColor:
+                                  theme.brightness == Brightness.light
+                                  ? scheme.onSurface
+                                  : scheme.onPrimary,
+                            ),
+                            onPressed: onStart,
+                            child: Text(actionLabel),
                           ),
-                          onPressed: onStart,
-                          child: const Text('Comenzar'),
-                        ),
                       ],
                     ),
                   ),
@@ -129,17 +149,21 @@ class _OnboardingStep extends StatelessWidget {
     required this.number,
     required this.label,
     required this.hasNext,
+    required this.isCurrent,
+    required this.isCompleted,
   });
 
   final int number;
   final String label;
   final bool hasNext;
+  final bool isCurrent;
+  final bool isCompleted;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isCurrent = number == 1;
+    final isHighlighted = isCurrent || isCompleted;
     final green = theme.brightness == Brightness.dark
         ? const Color(0xFFACE39F)
         : const Color(0xFF34702A);
@@ -148,6 +172,7 @@ class _OnboardingStep extends StatelessWidget {
     return MergeSemantics(
       child: Semantics(
         selected: isCurrent ? true : null,
+        label: isCompleted ? 'Completado' : null,
         child: IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -161,20 +186,24 @@ class _OnboardingStep extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: isCurrent
+                      color: isHighlighted
                           ? semantic?.chipGreen ?? scheme.surface
                           : scheme.surfaceContainerHighest,
-                      border: isCurrent ? Border.all(color: green) : null,
+                      border: isHighlighted ? Border.all(color: green) : null,
                     ),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(
-                        '$number',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: isCurrent ? green : scheme.onSurfaceVariant,
-                        ),
-                      ),
+                      child: isCompleted
+                          ? Icon(Icons.check, color: green)
+                          : Text(
+                              '$number',
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: isCurrent
+                                    ? green
+                                    : scheme.onSurfaceVariant,
+                              ),
+                            ),
                     ),
                   ),
                   if (hasNext)

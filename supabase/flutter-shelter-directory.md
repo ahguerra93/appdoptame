@@ -1,6 +1,6 @@
 # Loading the shelter directory in Flutter
 
-Use the **Refugios** carousel on `HomeScreen` to show approved shelters to signed-in adopters. Each card needs the shelter's ID, name and city. Keep the existing icon as the card artwork until shelter images are available.
+Use the **Refugios** carousel on `HomeScreen` to show approved shelters to signed-in adopters. Each card needs the shelter's ID, name, city, and cover photo when available. Use the existing icon for shelters without a cover.
 
 ## Supabase prerequisite
 
@@ -50,6 +50,22 @@ final rows = await client
 The data layer maps each row to a typed directory entry. Home resolves the directory Cubit through GetIt and uses `SessionCubit` to scope results to the signed-in account. Loading, empty and retry states stay local to the carousel.
 
 If a shelter card opens its adoptable pets, pass the shelter UUID to the existing `list-pets` Edge Function with `scope: 'catalog'` and `shelter_id: shelterId`. That scope uses the available-pet catalog and includes the existing signed cover-photo URLs. Show an empty pet list when the shelter has no available dogs.
+
+### Load cover photos
+
+The [list-shelters Edge Function](functions/list-shelters/README.md) returns signed cover photos with directory pages and the full gallery when filtered by shelter ID. The direct Supabase query below remains available for clients that fetch photos separately.
+
+After loading the directory page, query `shelter_photos` for the page's shelter IDs. Skip this query if the directory page is empty.
+
+```dart
+final photos = await client
+    .from('shelter_photos')
+    .select('shelter_id, object_key, sort_order')
+    .inFilter('shelter_id', shelterIds)
+    .order('sort_order', ascending: true);
+```
+
+Take the first photo for each `shelter_id`. Batch-sign the selected object keys with `client.storage.from('shelter-photos').createSignedUrlsResult(paths, 900)` using the same signed-image handling as pet photos. Keep signed URLs and their expiration in account-scoped state and refresh them when needed. A missing row or a signing failure can fall back to the existing icon. For a shelter detail gallery, load all its photos in `sort_order`. [Upload and retry flow](flutter-shelter-registration.md#upload-shelter-photos)
 
 ## Verification
 

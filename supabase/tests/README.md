@@ -61,6 +61,11 @@ cover downloads, and cleans up only its own temporary QA images.
 
 ## Workflow integration checks
 
+Run [profile_location_checks.sql](profile_location_checks.sql) with the seeded
+QA accounts. It checks all city and department combinations for new adoption
+requests and shelter registration readiness, and verifies that an existing
+adoption request still resumes after the profile becomes incomplete.
+
 Run [adoption_identity_checks.sql](adoption_identity_checks.sql) against dev or
 a local database with the QA fixtures to verify request-scoped adoption identity
 review. It checks two shelters, draft and submitted document permissions,

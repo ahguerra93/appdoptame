@@ -1,5 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../../shelters/data/list_shelters_function.dart';
+import '../../shelters/domain/load_shelter_cover.dart';
 import '../domain/admin_shelter_request.dart';
 
 part 'admin_shelter_row.freezed.dart';
@@ -13,6 +15,7 @@ abstract class AdminShelterRow with _$AdminShelterRow {
     required String name,
     required String city,
     required AdminShelterStatus status,
+    ShelterCover? cover,
   }) = _AdminShelterRow;
 
   factory AdminShelterRow.fromResponse(Map<String, dynamic> row) {
@@ -27,13 +30,19 @@ abstract class AdminShelterRow with _$AdminShelterRow {
         name: name,
         city: city,
         status: AdminShelterStatusWire.parse(status),
+        cover: shelterCoverFromResponse(row['photos']),
       );
     }
     throw const FormatException('Invalid shelter request');
   }
 
-  AdminShelterRequest toEntity() =>
-      AdminShelterRequest(id: id, name: name, city: city, status: status);
+  AdminShelterRequest toEntity() => AdminShelterRequest(
+    id: id,
+    name: name,
+    city: city,
+    status: status,
+    cover: cover,
+  );
 }
 
 @Freezed(toStringOverride: false)
@@ -42,8 +51,7 @@ abstract class AdminShelterDetailRow with _$AdminShelterDetailRow {
 
   const factory AdminShelterDetailRow({
     required AdminShelterRow shelter,
-    required String representativeId,
-    required String contactEmail,
+    required String? contactEmail,
     required String phone,
     required String address,
     String? postalCode,
@@ -53,8 +61,7 @@ abstract class AdminShelterDetailRow with _$AdminShelterDetailRow {
 
   factory AdminShelterDetailRow.fromResponse(Map<String, dynamic> row) {
     if (row case {
-      'representative_id': final String representativeId,
-      'contact_email': final String contactEmail,
+      'contact_email': final String? contactEmail,
       'phone': final String phone,
       'address': final String address,
       'postal_code': final String? postalCode,
@@ -63,7 +70,6 @@ abstract class AdminShelterDetailRow with _$AdminShelterDetailRow {
     }) {
       return AdminShelterDetailRow(
         shelter: AdminShelterRow.fromResponse(row),
-        representativeId: representativeId,
         contactEmail: contactEmail,
         phone: phone,
         address: address,
@@ -75,18 +81,17 @@ abstract class AdminShelterDetailRow with _$AdminShelterDetailRow {
     throw const FormatException('Invalid shelter request details');
   }
 
-  AdminShelterDetails toEntity(
-    RepresentativeVerificationStatus? verificationStatus,
-  ) => AdminShelterDetails(
-    request: shelter.toEntity(),
-    contactEmail: contactEmail,
-    phone: phone,
-    address: address,
-    postalCode: postalCode,
-    reviewedAt: reviewedAt,
-    rejectionReason: rejectionReason,
-    verificationStatus: verificationStatus,
-  );
+  AdminShelterDetails toEntity(RepresentativeVerification? verification) =>
+      AdminShelterDetails(
+        request: shelter.toEntity(),
+        contactEmail: contactEmail,
+        phone: phone,
+        address: address,
+        postalCode: postalCode,
+        reviewedAt: reviewedAt,
+        rejectionReason: rejectionReason,
+        verification: verification,
+      );
 }
 
 extension AdminShelterStatusWire on AdminShelterStatus {

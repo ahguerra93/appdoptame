@@ -58,7 +58,6 @@ begin
     assert current_shelter.status = 'rejected';
     perform set_config('request.jwt.claim.sub', adopter_b::text, true);
     assert (public.resubmit_shelter(new_shelter)).status = 'pending';
-    perform set_config('request.jwt.claim.sub', admin_id::text, true);
     replacement_id := (public.start_shelter_identity(new_shelter)).id;
     foreach document in array enum_range(null::public.identity_document_type)
     loop
@@ -70,6 +69,12 @@ begin
     perform public.submit_identity_verification(replacement_id);
     perform set_config('request.jwt.claim.sub', admin_id::text, true);
     assert (public.review_identity_verification(replacement_id, true)).status = 'approved';
+    perform set_config('request.jwt.claim.sub', adopter_b::text, true);
+    object_path := new_shelter::text || '/qa-cover.png';
+    insert into storage.objects (bucket_id, name) values ('shelter-photos', object_path);
+    insert into public.shelter_photos (shelter_id, provider, bucket, object_key, sort_order)
+    values (new_shelter, 'supabase', 'shelter-photos', object_path, 0);
+    perform set_config('request.jwt.claim.sub', admin_id::text, true);
     assert (public.review_shelter(new_shelter, true)).status = 'approved';
 
     perform set_config('request.jwt.claim.sub', shelter_rep_a::text, true);

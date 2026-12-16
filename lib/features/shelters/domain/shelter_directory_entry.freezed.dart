@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ShelterDirectoryEntry {
 
- String get id; String get name; String get city;
+ String get id; String get name; String get city; ShelterCover? get cover;
 /// Create a copy of ShelterDirectoryEntry
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $ShelterDirectoryEntryCopyWith<ShelterDirectoryEntry> get copyWith => _$ShelterD
 @override
 bool operator ==(Object other) {
   final _this = this as ShelterDirectoryEntry;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ShelterDirectoryEntry&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.city, _this.city) || other.city == _this.city));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ShelterDirectoryEntry&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.city, _this.city) || other.city == _this.city)&&(identical(other.cover, _this.cover) || other.cover == _this.cover));
 }
 
 
 @override
 int get hashCode {
   final _this = this as ShelterDirectoryEntry;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.city);
+  return Object.hash(runtimeType,_this.id,_this.name,_this.city,_this.cover);
 }
 
 @override
 String toString() {
   final _this = this as ShelterDirectoryEntry;
-  return 'ShelterDirectoryEntry(id: ${_this.id}, name: ${_this.name}, city: ${_this.city})';
+  return 'ShelterDirectoryEntry(id: ${_this.id}, name: ${_this.name}, city: ${_this.city}, cover: ${_this.cover})';
 }
 
 
@@ -51,11 +51,11 @@ abstract mixin class $ShelterDirectoryEntryCopyWith<$Res>  {
   factory $ShelterDirectoryEntryCopyWith(ShelterDirectoryEntry value, $Res Function(ShelterDirectoryEntry) _then) = _$ShelterDirectoryEntryCopyWithImpl;
 @useResult
 $Res call({
- String id, String name, String city
+ String id, String name, String city, ShelterCover? cover
 });
 
 
-
+$ShelterCoverCopyWith<$Res>? get cover;
 
 }
 /// @nodoc
@@ -68,15 +68,28 @@ class _$ShelterDirectoryEntryCopyWithImpl<$Res>
 
 /// Create a copy of ShelterDirectoryEntry
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? city = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? city = null,Object? cover = freezed,}) {
   return _then(ShelterDirectoryEntry(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,city: null == city ? _self.city : city // ignore: cast_nullable_to_non_nullable
-as String,
+as String,cover: freezed == cover ? _self.cover : cover // ignore: cast_nullable_to_non_nullable
+as ShelterCover?,
   ));
 }
+/// Create a copy of ShelterDirectoryEntry
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ShelterCoverCopyWith<$Res>? get cover {
+    if (_self.cover == null) {
+    return null;
+  }
 
+  return $ShelterCoverCopyWith<$Res>(_self.cover!, (value) {
+    return _then(_self.copyWith(cover: value));
+  });
+}
 }
 
 
@@ -158,10 +171,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  String city)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  String city,  ShelterCover? cover)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ShelterDirectoryEntry() when $default != null:
-return $default(_that.id,_that.name,_that.city);case _:
+return $default(_that.id,_that.name,_that.city,_that.cover);case _:
   return orElse();
 
 }
@@ -179,10 +192,10 @@ return $default(_that.id,_that.name,_that.city);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  String city)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  String city,  ShelterCover? cover)  $default,) {final _that = this;
 switch (_that) {
 case _ShelterDirectoryEntry():
-return $default(_that.id,_that.name,_that.city);case _:
+return $default(_that.id,_that.name,_that.city,_that.cover);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -199,10 +212,10 @@ return $default(_that.id,_that.name,_that.city);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  String city)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  String city,  ShelterCover? cover)?  $default,) {final _that = this;
 switch (_that) {
 case _ShelterDirectoryEntry() when $default != null:
-return $default(_that.id,_that.name,_that.city);case _:
+return $default(_that.id,_that.name,_that.city,_that.cover);case _:
   return null;
 
 }
@@ -214,12 +227,13 @@ return $default(_that.id,_that.name,_that.city);case _:
 
 
 class _ShelterDirectoryEntry implements ShelterDirectoryEntry {
-  const _ShelterDirectoryEntry({required this.id, required this.name, required this.city});
+  const _ShelterDirectoryEntry({required this.id, required this.name, required this.city, this.cover});
   
 
 @override final  String id;
 @override final  String name;
 @override final  String city;
+@override final  ShelterCover? cover;
 
 /// Create a copy of ShelterDirectoryEntry
 /// with the given fields replaced by the non-null parameter values.
@@ -231,18 +245,18 @@ _$ShelterDirectoryEntryCopyWith<_ShelterDirectoryEntry> get copyWith => __$Shelt
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ShelterDirectoryEntry&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.city, city) || other.city == city));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ShelterDirectoryEntry&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.city, city) || other.city == city)&&(identical(other.cover, cover) || other.cover == cover));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,city);
+    return Object.hash(runtimeType,id,name,city,cover);
 }
 
 @override
 String toString() {
-    return 'ShelterDirectoryEntry(id: $id, name: $name, city: $city)';
+    return 'ShelterDirectoryEntry(id: $id, name: $name, city: $city, cover: $cover)';
 }
 
 
@@ -253,11 +267,11 @@ abstract mixin class _$ShelterDirectoryEntryCopyWith<$Res> implements $ShelterDi
   factory _$ShelterDirectoryEntryCopyWith(_ShelterDirectoryEntry value, $Res Function(_ShelterDirectoryEntry) _then) = __$ShelterDirectoryEntryCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name, String city
+ String id, String name, String city, ShelterCover? cover
 });
 
 
-
+@override $ShelterCoverCopyWith<$Res>? get cover;
 
 }
 /// @nodoc
@@ -270,16 +284,29 @@ class __$ShelterDirectoryEntryCopyWithImpl<$Res>
 
 /// Create a copy of ShelterDirectoryEntry
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? city = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? city = null,Object? cover = freezed,}) {
   return _then(_ShelterDirectoryEntry(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,city: null == city ? _self.city : city // ignore: cast_nullable_to_non_nullable
-as String,
+as String,cover: freezed == cover ? _self.cover : cover // ignore: cast_nullable_to_non_nullable
+as ShelterCover?,
   ));
 }
 
+/// Create a copy of ShelterDirectoryEntry
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ShelterCoverCopyWith<$Res>? get cover {
+    if (_self.cover == null) {
+    return null;
+  }
 
+  return $ShelterCoverCopyWith<$Res>(_self.cover!, (value) {
+    return _then(_self.copyWith(cover: value));
+  });
+}
 }
 
 // dart format on

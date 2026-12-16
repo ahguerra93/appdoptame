@@ -48,9 +48,51 @@ final class SupabaseAdopterAdoptionRepository
     );
   }
 
-  void _requireAccount(String accountId) {
-    if (_client.auth.currentUser?.id != accountId) {
+  @override
+  Future<String> submit({
+    required String accountId,
+    required String petId,
+    required bool homeVisitConsented,
+  }) async {
+    if (_requireAccount(accountId).isExpired) {
+      await _client.auth.getSession().timeout(_timeout);
+    }
+    final session = _requireAccount(accountId);
+    final Object? response = await _client
+        .rpc(
+          'submit_adoption_request',
+          params: {
+            'p_pet_id': petId,
+            'p_home_visit_consented': homeVisitConsented,
+          },
+        )
+        // The RPC infers the applicant from the token, including on retry.
+        .setHeader('Authorization', 'Bearer ${session.accessToken}')
+        .timeout(_timeout);
+    _requireAccount(accountId);
+    final row = switch (response) {
+      [final single] => single,
+      _ => response,
+    };
+    if (row
+        case {
+          'id': final String requestId,
+          'pet_id': final String returnedPetId,
+          'applicant_id': final String applicantId,
+        }
+        when requestId.trim().isNotEmpty &&
+            returnedPetId == petId &&
+            applicantId == accountId) {
+      return requestId;
+    }
+    throw const FormatException('Invalid adoption request response');
+  }
+
+  Session _requireAccount(String accountId) {
+    final session = _client.auth.currentSession;
+    if (session == null || session.user.id != accountId) {
       throw const AuthException('Adopter session changed');
     }
+    return session;
   }
 }

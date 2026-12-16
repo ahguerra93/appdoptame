@@ -7,17 +7,14 @@ import '../../../common/app_dimens.dart';
 import '../../../common/widgets/app_wordmark.dart';
 
 class IdVerificationScreen extends StatelessWidget {
-  const IdVerificationScreen({super.key, required String this.petId})
-    : _onShelterContinue = null;
-
-  const IdVerificationScreen.shelter({
+  const IdVerificationScreen({
     super.key,
-    required VoidCallback onContinue,
-  }) : petId = null,
-       _onShelterContinue = onContinue;
+    required this.petId,
+    required this.requestId,
+  });
 
-  final VoidCallback? _onShelterContinue;
-  final String? petId;
+  final String petId;
+  final String requestId;
 
   @override
   Widget build(BuildContext context) {
@@ -93,11 +90,8 @@ class IdVerificationScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: AppDimens.space16),
                   Text(
-                    _onShelterContinue == null
-                        ? 'Sube o escanea tu identificación oficial y tu '
-                              'comprobante de domicilio (no mayor a 3 meses).'
-                        : 'Estos son los documentos que necesitarás para '
-                              'verificar tu identidad como representante del refugio.',
+                    'Sube o escanea tu identificación oficial y tu '
+                    'comprobante de domicilio (no mayor a 3 meses).',
                     style: theme.textTheme.titleMedium,
                   ),
                   const SizedBox(height: AppDimens.space32 + AppDimens.space8),
@@ -125,7 +119,7 @@ class IdVerificationScreen extends StatelessWidget {
                       horizontal: AppDimens.space16,
                     ),
                     child: FilledButton(
-                      onPressed: _onShelterContinue,
+                      onPressed: null,
                       child: const Text(
                         'Continuar',
                         textAlign: TextAlign.center,

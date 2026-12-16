@@ -13,6 +13,42 @@ const _dogId = '91f35a5a-4082-4cdb-8024-4e9aa7de31de';
 
 void main() {
   test(
+    'submits adoption consent and reads the returned application ID',
+    () async {
+      var attempts = 0;
+      final client = await _signedInClient((request) {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/rest/v1/rpc/submit_adoption_request');
+        expect(request.headers['authorization'], 'Bearer adopter-token');
+        expect(jsonDecode(request.body), {
+          'p_pet_id': _dogId,
+          'p_home_visit_consented': true,
+        });
+        final row = {
+          'id': 'request-id',
+          'pet_id': _dogId,
+          'applicant_id': _accountId,
+        };
+        return switch (++attempts) {
+          1 => row,
+          2 => [row],
+          _ => {...row, 'applicant_id': 'another-account'},
+        };
+      });
+      final repository = SupabaseAdopterAdoptionRepository(client);
+      Future<String> submit() => repository.submit(
+        accountId: _accountId,
+        petId: _dogId,
+        homeVisitConsented: true,
+      );
+
+      expect(await submit(), 'request-id');
+      expect(await submit(), 'request-id');
+      await expectLater(submit(), throwsFormatException);
+    },
+  );
+
+  test(
     'reads paged active rows with an account filter and embedded pets',
     () async {
       final offsets = <String?>[];

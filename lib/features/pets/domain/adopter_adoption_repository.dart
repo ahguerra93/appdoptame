@@ -5,4 +5,10 @@ abstract interface class AdopterAdoptionRepository {
     required String accountId,
     required int page,
   });
+
+  Future<String> submit({
+    required String accountId,
+    required String petId,
+    required bool homeVisitConsented,
+  });
 }

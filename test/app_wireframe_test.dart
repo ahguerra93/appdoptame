@@ -1,10 +1,9 @@
-import 'dart:ui' show CheckedState;
-
 import 'package:appdoptame/app_theme.dart';
 import 'package:appdoptame/common/widgets/signed_pet_photo.dart';
 import 'package:appdoptame/config/routing/router.dart';
 import 'package:appdoptame/features/auth/domain/auth_account.dart';
 import 'package:appdoptame/features/auth/presentation/login_screen.dart';
+import 'package:appdoptame/features/pets/domain/bolivian_department.dart';
 import 'package:appdoptame/features/pets/domain/pet_catalog.dart';
 import 'package:appdoptame/features/pets/presentation/adoption_overview_screen.dart';
 import 'package:appdoptame/features/pets/presentation/catalog_pet_detail_screen.dart';
@@ -16,6 +15,8 @@ import 'package:appdoptame/features/pets/presentation/pets_dashboard_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/complete_profile_form.dart';
+import 'support/fake_adopter_adoptions.dart';
 import 'support/fake_auth.dart';
 import 'support/fake_pet_catalog.dart';
 
@@ -174,61 +175,24 @@ void main() {
       catalogBimba.id,
     );
     expect(find.text('Completa tus datos'), findsOneWidget);
-    final name = find.text('Tu nombre');
-    await tester.tap(name);
-    await tester.pumpAndSettle();
-    expect(name, findsOneWidget);
-    expect(find.byType(EditableText), findsNothing);
-    expect(tester.testTextInput.isVisible, isFalse);
-
-    final postalCode = find.text('Código postal');
-    final city = find.text('Ciudad');
-    final consent = find.byIcon(Icons.radio_button_unchecked);
-    final legalCopy = find.textContaining('Política de privacidad');
-    final save = find.widgetWithText(FilledButton, 'Guardar');
-    for (final label in [
-      'Primer apellido',
-      'Segundo apellido',
-      'Número celular',
-      'Ej: 55 0000 0000',
-      'Fecha de nacimiento',
-      'Dirección',
+    expect(find.byType(EditableText), findsNWidgets(7));
+    expect(find.text('Código postal'), findsNothing);
+    for (final control in [
+      profileField('Ciudad'),
+      find.byType(DropdownButton<BolivianDepartment>),
     ]) {
-      final field = find.text(label);
-      await tester.ensureVisible(field);
+      await tester.ensureVisible(control);
       await tester.pumpAndSettle();
-      expect(field.hitTestable(), findsOneWidget);
+      expect(control.hitTestable(), findsOneWidget);
     }
-    await tester.ensureVisible(city);
-    await tester.pumpAndSettle();
-    expect(postalCode.hitTestable(), findsOneWidget);
-    expect(tester.getTopLeft(postalCode).dy, tester.getTopLeft(city).dy);
+    expect(find.byType(CheckboxListTile), findsOneWidget);
+    expect(find.textContaining('Política de privacidad'), findsOneWidget);
+
+    await enterProfileFields(tester, requiredProfileFields);
+    await selectProfileBirthDate(tester);
+    final save = find.widgetWithText(FilledButton, 'Guardar');
     await tester.ensureVisible(save);
     await tester.pumpAndSettle();
-    expect(consent, findsNWidgets(2));
-    await tester.tap(consent.first);
-    await tester.tap(consent.last);
-    await tester.tap(legalCopy);
-    await tester.pumpAndSettle();
-    expect(consent, findsNWidgets(2));
-    expect(find.byType(CompleteProfileScreen), findsOneWidget);
-    expect(tester.testTextInput.isVisible, isFalse);
-    for (final copy in [
-      'Estoy de acuerdo',
-      'Acepto la Política de privacidad',
-    ]) {
-      final consentLabel = find.bySemanticsLabel(RegExp(copy));
-      expect(consentLabel, findsOneWidget);
-      expect(
-        tester
-            .getSemantics(consentLabel)
-            .getSemanticsData()
-            .flagsCollection
-            .isChecked,
-        CheckedState.isFalse,
-      );
-    }
-
     await tester.tap(save);
     await tester.pumpAndSettle();
     final verification = find.byType(IdVerificationScreen);
@@ -236,6 +200,10 @@ void main() {
     expect(
       tester.widget<IdVerificationScreen>(verification).petId,
       catalogBimba.id,
+    );
+    expect(
+      tester.widget<IdVerificationScreen>(verification).requestId,
+      FakeAdopterAdoptionRepository.requestId,
     );
     expect(find.text('Sube tus documentos'), findsOneWidget);
     expect(find.textContaining('no mayor a 3 meses'), findsOneWidget);
@@ -502,6 +470,7 @@ void main() {
       initialLocation: '${AppRoutes.pets}/${AppRoutes.bimba}',
     );
     expect(find.byType(PetDetailScreen), findsOneWidget);
+    expect(find.text('Adoptar'), findsNothing);
     expect(find.text('Adopta'), findsNothing);
     await tester.tap(find.byTooltip('Volver'));
     await tester.pumpAndSettle();
@@ -518,7 +487,7 @@ void main() {
         addTearDown(tester.view.resetPadding);
         await pumpSignedInApp(
           tester,
-          initialLocation: '/pets/bimba/adopcion/completar-perfil',
+          initialLocation: '/pets/${catalogBimba.id}/adopcion/completar-perfil',
           theme: theme,
           builder: (context, child) => MediaQuery.withClampedTextScaling(
             minScaleFactor: 2,
@@ -528,14 +497,15 @@ void main() {
         );
 
         expect(find.byType(CompleteProfileScreen), findsOneWidget);
-        final postalCode = find.text('Código postal');
-        final city = find.text('Ciudad');
-        await tester.ensureVisible(city);
+        final department = find.byType(DropdownButton<BolivianDepartment>);
+        final city = profileField('Ciudad');
+        await tester.ensureVisible(department);
         await tester.pumpAndSettle();
         expect(
-          tester.getTopLeft(postalCode).dy,
+          tester.getTopLeft(department).dy,
           lessThan(tester.getTopLeft(city).dy),
         );
+        expect(department.hitTestable(), findsOneWidget);
         final save = find.widgetWithText(FilledButton, 'Guardar');
         await tester.ensureVisible(save);
         await tester.pumpAndSettle();
@@ -558,7 +528,8 @@ void main() {
         await pumpSignedInApp(
           tester,
           initialLocation:
-              '/pets/bimba/adopcion/completar-perfil/verificar-identidad',
+              '/pets/${catalogBimba.id}/adopcion/completar-perfil/verificar-identidad'
+              '?requestId=${FakeAdopterAdoptionRepository.requestId}',
           theme: theme,
           builder: (context, child) => MediaQuery.withClampedTextScaling(
             minScaleFactor: 2,
@@ -595,7 +566,7 @@ void main() {
         addTearDown(tester.view.resetPadding);
         await pumpSignedInApp(
           tester,
-          initialLocation: '/pets/bimba/adopcion',
+          initialLocation: '/pets/${catalogBimba.id}/adopcion',
           theme: theme,
           builder: (context, child) => MediaQuery.withClampedTextScaling(
             minScaleFactor: 2,
@@ -685,10 +656,11 @@ void main() {
 
         final back = find.byTooltip('Volver');
         expect(tester.getTopLeft(back).dy, greaterThanOrEqualTo(24));
-        final adopt = find.widgetWithText(FilledButton, 'Adoptar');
-        await tester.scrollUntilVisible(adopt, 160);
+        final shelter = find.textContaining('Vive en:');
+        await tester.scrollUntilVisible(shelter, 160);
         await tester.pumpAndSettle();
-        expect(adopt.hitTestable(), findsOneWidget);
+        expect(shelter.hitTestable(), findsOneWidget);
+        expect(find.text('Adoptar'), findsNothing);
         expect(back.hitTestable(), findsOneWidget);
         expect(tester.takeException(), isNull);
       },

@@ -5,7 +5,6 @@ import 'package:appdoptame/common/domain/adoption_status.dart';
 import 'package:appdoptame/config/routing/router.dart';
 import 'package:appdoptame/features/auth/domain/account_access.dart';
 import 'package:appdoptame/features/auth/domain/auth_account.dart';
-import 'package:appdoptame/features/pets/presentation/home_screen.dart';
 import 'package:appdoptame/features/pets/presentation/pet_detail_view.dart';
 import 'package:appdoptame/features/shelters/domain/shelter_adoption.dart';
 import 'package:appdoptame/features/shelters/domain/shelter_inventory.dart';
@@ -595,5 +594,6 @@ Future<GoRouter> _openApp(
     ),
   );
   await tester.pumpAndSettle();
-  return GoRouter.of(tester.element(find.byType(HomeScreen)));
+  return tester.widget<MaterialApp>(find.byType(MaterialApp)).routerConfig!
+      as GoRouter;
 }

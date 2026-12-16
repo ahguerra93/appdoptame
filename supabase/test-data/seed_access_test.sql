@@ -38,13 +38,13 @@ begin
     end if;
 
     insert into public.profiles (
-        id, first_name, first_surname, phone, birth_date, address, city
+        id, first_name, first_surname, phone, birth_date, address, city, department
     ) values
-        (adopter_a, 'QA Ana', 'Adopter', '+12025550101', '1990-01-01', 'Test address A', 'Santa Cruz'),
-        (adopter_b, 'QA Luis', 'Adopter', '+12025550102', '1992-01-01', 'Test address B', 'La Paz'),
-        (representative_a, 'QA Elena', 'Shelter', '+12025550103', '1988-01-01', 'Test address C', 'Santa Cruz'),
-        (representative_b, 'QA Mateo', 'Shelter', '+12025550104', '1989-01-01', 'Test address D', 'La Paz'),
-        (admin_user, 'QA Alex', 'Admin', '+12025550105', '1985-01-01', 'Test address E', 'Santa Cruz');
+        (adopter_a, 'QA Ana', 'Adopter', '+12025550101', '1990-01-01', 'Test address A', 'Santa Cruz', 'santa_cruz'),
+        (adopter_b, 'QA Luis', 'Adopter', '+12025550102', '1992-01-01', 'Test address B', 'La Paz', 'la_paz'),
+        (representative_a, 'QA Elena', 'Shelter', '+12025550103', '1988-01-01', 'Test address C', 'Santa Cruz', 'santa_cruz'),
+        (representative_b, 'QA Mateo', 'Shelter', '+12025550104', '1989-01-01', 'Test address D', 'La Paz', 'la_paz'),
+        (admin_user, 'QA Alex', 'Admin', '+12025550105', '1985-01-01', 'Test address E', 'Santa Cruz', 'santa_cruz');
 
     insert into app_private.admin_accounts (user_id) values (admin_user);
 

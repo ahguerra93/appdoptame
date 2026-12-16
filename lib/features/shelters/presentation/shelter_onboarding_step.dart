@@ -10,12 +10,14 @@ class ShelterOnboardingStep extends StatelessWidget {
     required this.title,
     required this.description,
     required this.children,
+    this.canGoBack = true,
     super.key,
   });
 
   final String title;
   final String description;
   final List<Widget> children;
+  final bool canGoBack;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +41,7 @@ class ShelterOnboardingStep extends StatelessWidget {
               backgroundColor: scheme.surface,
               foregroundColor: scheme.onSurface,
             ),
-            onPressed: () => context.pop(),
+            onPressed: canGoBack ? () => context.pop() : null,
             icon: const BackButtonIcon(),
           ),
         ),

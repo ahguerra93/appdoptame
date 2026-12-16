@@ -210,7 +210,7 @@ class _HomeShelters extends StatelessWidget {
         return BlocProvider(
           key: ValueKey(accountId),
           create: (_) => getIt<ShelterDirectoryCubit>()..load(),
-          child: const _HomeShelterCarousel(),
+          child: _HomeShelterCarousel(accountId: accountId),
         );
       },
     );
@@ -218,7 +218,9 @@ class _HomeShelters extends StatelessWidget {
 }
 
 class _HomeShelterCarousel extends StatelessWidget {
-  const _HomeShelterCarousel();
+  const _HomeShelterCarousel({required this.accountId});
+
+  final String accountId;
 
   @override
   Widget build(BuildContext context) {
@@ -235,13 +237,18 @@ class _HomeShelterCarousel extends StatelessWidget {
                   key: ValueKey(shelter.id),
                   title: shelter.name,
                   subtitle: shelter.city,
-                  artwork: ColoredBox(
-                    color: scheme.primaryContainer,
-                    child: Center(
-                      child: Icon(
-                        Icons.home_rounded,
-                        size: 64,
-                        color: scheme.onPrimaryContainer,
+                  artwork: SignedPetPhoto(
+                    accountId: accountId,
+                    url: shelter.cover?.url,
+                    expiresAt: shelter.cover?.expiresAt,
+                    placeholder: ColoredBox(
+                      color: scheme.primaryContainer,
+                      child: Center(
+                        child: Icon(
+                          Icons.home_rounded,
+                          size: 64,
+                          color: scheme.onPrimaryContainer,
+                        ),
                       ),
                     ),
                   ),

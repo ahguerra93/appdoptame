@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../common/app_dimens.dart';
 import '../../../di/di.dart';
 import '../../auth/domain/account_access.dart';
 import '../../auth/presentation/cubit/session_cubit.dart';
@@ -11,6 +10,8 @@ import '../domain/pet_submission.dart';
 import 'cubit/add_pet_cubit.dart';
 import 'pet_photo_picker.dart';
 import 'shelter_dog_form.dart';
+import 'shelter_photo_picker_button.dart';
+import 'shelter_photo_strip.dart';
 
 class ShelterAddDogScreen extends StatelessWidget {
   const ShelterAddDogScreen({super.key});
@@ -48,27 +49,7 @@ class _AddDogFormState extends State<_AddDogForm> {
 
   Future<void> _pickPhotos() async {
     if (_picking || _photos.length >= PetPhoto.maxCount) return;
-    final source = await showModalBottomSheet<PetPhotoSource>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Tomar foto'),
-              onTap: () => Navigator.pop(context, PetPhotoSource.camera),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Elegir de la galería'),
-              onTap: () => Navigator.pop(context, PetPhotoSource.gallery),
-            ),
-          ],
-        ),
-      ),
-    );
+    final source = await showShelterPhotoSources(context);
     if (source == null || !mounted || _picking) return;
 
     setState(() => _picking = true);
@@ -172,31 +153,25 @@ class _AddDogFormState extends State<_AddDogForm> {
           validateFooter: _validatePhotos,
           footer: [
             if (_photos.isNotEmpty)
-              Wrap(
-                spacing: AppDimens.space8,
-                runSpacing: AppDimens.space8,
-                children: [
-                  for (final (index, photo) in _photos.indexed)
-                    _PhotoPreview(
-                      key: ValueKey(photo.id),
-                      photo: photo,
-                      index: index,
+              ShelterPhotoStrip(
+                photos: [
+                  for (final photo in _photos)
+                    (
+                      key: photo.id,
+                      image: ResizeImage.resizeIfNeeded(
+                        288,
+                        null,
+                        MemoryImage(photo.jpeg),
+                      ),
                       onRemove: editable ? () => _removePhoto(photo) : null,
                     ),
                 ],
               ),
-            OutlinedButton.icon(
+            ShelterPhotoPickerButton(
+              picking: _picking,
               onPressed: editable && _photos.length < PetPhoto.maxCount
                   ? _pickPhotos
                   : null,
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 64),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppDimens.radius16),
-                ),
-              ),
-              icon: const Icon(Icons.add_a_photo_outlined),
-              label: Text(_picking ? 'Preparando fotos…' : 'Subir foto'),
             ),
             if (_photoError case final message?)
               Text(message, style: TextStyle(color: scheme.error)),
@@ -234,51 +209,4 @@ class _AddDogFormState extends State<_AddDogForm> {
     AddPetError.unknownDraft => 'No pudimos confirmar si se guardó el perro. Revisa el inventario antes de agregarlo de nuevo.',
     AddPetError.resumeDraft => 'No pudimos confirmar la publicación. Reintenta para completar el proceso.',
   };
-}
-
-class _PhotoPreview extends StatelessWidget {
-  const _PhotoPreview({
-    super.key,
-    required this.photo,
-    required this.index,
-    required this.onRemove,
-  });
-
-  final PetPhoto photo;
-  final int index;
-  final VoidCallback? onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 96,
-      child: Column(
-        children: [
-          Stack(
-            alignment: Alignment.topRight,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppDimens.radius8),
-                child: Image.memory(
-                  photo.jpeg,
-                  width: 96,
-                  height: 96,
-                  fit: BoxFit.cover,
-                  cacheWidth: 288,
-                  semanticLabel: 'Foto ${index + 1}',
-                ),
-              ),
-              if (onRemove != null)
-                IconButton.filledTonal(
-                  icon: const Icon(Icons.close),
-                  tooltip: 'Quitar foto ${index + 1}',
-                  onPressed: onRemove,
-                ),
-            ],
-          ),
-          if (index == 0) const Text('Portada'),
-        ],
-      ),
-    );
-  }
 }

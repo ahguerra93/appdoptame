@@ -6,12 +6,14 @@ import '../../../app_colors.dart';
 import '../../../app_text_styles.dart';
 import '../../../common/app_dimens.dart';
 import '../../../common/widgets/blue_section_header.dart';
+import '../../../common/widgets/signed_pet_photo.dart';
 import '../../../config/routing/router.dart';
 import '../../../di/di.dart';
 import '../../auth/domain/account_access.dart';
 import '../../auth/presentation/cubit/session_cubit.dart';
 import '../domain/shelter_adoption.dart';
 import 'cubit/shelter_adoption_list_cubit.dart';
+import 'cubit/shelter_cover_cubit.dart';
 import 'shelter_adoption_list.dart';
 import 'shelter_page_heading.dart';
 
@@ -28,10 +30,18 @@ class ShelterRequestsScreen extends StatelessWidget {
         }
 
         final accountId = state.account.id;
-        return BlocProvider(
+        return MultiBlocProvider(
           key: ValueKey(accountId),
-          create: (_) => getIt<ShelterAdoptionListCubit>(param1: accountId),
-          child: const _RequestsContent(),
+          providers: [
+            BlocProvider(
+              create: (_) => getIt<ShelterAdoptionListCubit>(param1: accountId),
+            ),
+            BlocProvider(
+              create: (_) =>
+                  getIt<ShelterCoverCubit>(param1: accountId)..refresh(),
+            ),
+          ],
+          child: _RequestsContent(accountId: accountId),
         );
       },
     );
@@ -39,7 +49,9 @@ class ShelterRequestsScreen extends StatelessWidget {
 }
 
 class _RequestsContent extends StatefulWidget {
-  const _RequestsContent();
+  const _RequestsContent({required this.accountId});
+
+  final String accountId;
 
   @override
   State<_RequestsContent> createState() => _RequestsContentState();
@@ -48,8 +60,10 @@ class _RequestsContent extends StatefulWidget {
 class _RequestsContentState extends State<_RequestsContent> {
   var _filter = ShelterAdoptionFilter.active;
 
-  Future<void> _refresh() =>
-      context.read<ShelterAdoptionListCubit>().refresh(_filter);
+  Future<void> _refresh() => Future.wait<void>([
+    context.read<ShelterAdoptionListCubit>().refresh(_filter),
+    context.read<ShelterCoverCubit>().refresh(),
+  ]);
 
   void _openRequest(String id) {
     context.pushNamed(
@@ -86,6 +100,7 @@ class _RequestsContentState extends State<_RequestsContent> {
                   color: Colors.white,
                 ),
                 actions: [
+                  _ShelterCoverAvatar(accountId: widget.accountId),
                   IconButton.filledTonal(
                     style: IconButton.styleFrom(
                       backgroundColor: Colors.white10,
@@ -148,6 +163,28 @@ class _RequestsContentState extends State<_RequestsContent> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ShelterCoverAvatar extends StatelessWidget {
+  const _ShelterCoverAvatar({required this.accountId});
+
+  final String accountId;
+
+  @override
+  Widget build(BuildContext context) {
+    final cover = context.watch<ShelterCoverCubit>().state;
+    return ClipOval(
+      child: SizedBox.square(
+        dimension: 44,
+        child: SignedPetPhoto(
+          accountId: accountId,
+          url: cover?.url,
+          expiresAt: cover?.expiresAt,
+          semanticLabel: 'Foto del refugio',
         ),
       ),
     );

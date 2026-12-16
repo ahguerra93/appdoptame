@@ -8,6 +8,7 @@ import '../../../app_colors.dart';
 import '../../../app_text_styles.dart';
 import '../../../common/app_dimens.dart';
 import '../../../common/widgets/blue_section_header.dart';
+import '../../../common/widgets/signed_pet_photo.dart';
 import '../../../config/routing/router.dart';
 import '../../../di/di.dart';
 import '../../auth/domain/account_access.dart';
@@ -32,7 +33,7 @@ class AdminRequestsScreen extends StatelessWidget {
         return BlocProvider(
           key: ValueKey(state.account.id),
           create: (_) => getIt<AdminShelterListCubit>(),
-          child: const _AdminRequestsContent(),
+          child: _AdminRequestsContent(accountId: state.account.id),
         );
       },
     );
@@ -40,7 +41,9 @@ class AdminRequestsScreen extends StatelessWidget {
 }
 
 class _AdminRequestsContent extends StatefulWidget {
-  const _AdminRequestsContent();
+  const _AdminRequestsContent({required this.accountId});
+
+  final String accountId;
 
   @override
   State<_AdminRequestsContent> createState() => _AdminRequestsContentState();
@@ -124,6 +127,7 @@ class _AdminRequestsContentState extends State<_AdminRequestsContent> {
       for (final request in requests)
         _RequestTile(
           key: ValueKey(request.id),
+          accountId: widget.accountId,
           request: request,
           onTap: () => _openRequest(request.id),
         ),
@@ -237,7 +241,14 @@ class _AdminRequestsContentState extends State<_AdminRequestsContent> {
 }
 
 class _RequestTile extends StatelessWidget {
-  const _RequestTile({required this.request, required this.onTap, super.key});
+  const _RequestTile({
+    required this.accountId,
+    required this.request,
+    required this.onTap,
+    super.key,
+  });
+
+  final String accountId;
 
   final AdminShelterRequest request;
   final VoidCallback onTap;
@@ -272,9 +283,19 @@ class _RequestTile extends StatelessWidget {
             color: colors.onSurfaceVariant,
           ),
         ),
-        leading: const CircleAvatar(
-          radius: 26,
-          child: Icon(Icons.home_work_outlined),
+        leading: ClipOval(
+          child: SizedBox.square(
+            dimension: 52,
+            child: SignedPetPhoto(
+              accountId: accountId,
+              url: request.cover?.url,
+              expiresAt: request.cover?.expiresAt,
+              placeholder: const CircleAvatar(
+                radius: 26,
+                child: Icon(Icons.home_work_outlined),
+              ),
+            ),
+          ),
         ),
         trailing: const Icon(Icons.chevron_right_rounded),
         onTap: onTap,

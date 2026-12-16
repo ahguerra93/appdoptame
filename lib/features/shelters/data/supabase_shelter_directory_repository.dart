@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../domain/shelter_directory_entry.dart';
 import '../domain/shelter_directory_repository.dart';
+import 'list_shelters_function.dart';
 import 'shelter_directory_row.dart';
 
 final class SupabaseShelterDirectoryRepository
@@ -12,16 +13,12 @@ final class SupabaseShelterDirectoryRepository
 
   @override
   Future<List<ShelterDirectoryEntry>> loadPage({
-    required int offset,
+    required int page,
     required int pageSize,
   }) async {
-    final rows = await _client
-        .rpc<PostgrestList>('list_approved_shelters')
-        .order('name', ascending: true)
-        .order('id', ascending: true)
-        .range(offset, offset + pageSize - 1);
-
-    return rows
+    final result = await ListSheltersFunction(_client)
+        .load(scope: ShelterListScope.catalog, page: page, pageSize: pageSize);
+    return result.shelters
         .map((row) => ShelterDirectoryRow.fromResponse(row).toEntity())
         .toList(growable: false);
   }
