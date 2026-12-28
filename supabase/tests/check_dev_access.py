@@ -297,52 +297,54 @@ def check_storage(client, pets):
         require(not cleanup_failed, "Temporary Storage cleanup failed.")
 
 
-def check_identity(client, stage):
-    role = "adopter-b"
-    attempts = client.rows(role, "identity_verifications", select="id,status")
-    expected = ("draft",) if stage == "draft" else ("pending", "approved")
-    verification = exactly_one(
-        [attempt for attempt in attempts if attempt["status"] in expected],
-        f"Adopter B {stage} verification",
-    )
-    check_identity_images(client, verification["id"], stage)
+def check_account_access(client):
+    path = "/rest/v1/rpc/current_account_access"
+    status, _ = client.request("POST", path, data={})
+    require(status in (401, 403), f"Anonymous account access check returned HTTP {status}")
+    print("PASS: anonymous account access check denied")
+    for role in EMAILS:
+        status, body = client.request("POST", path, role, data={})
+        require(status == 200, f"{role} account access check returned HTTP {status}")
+        access = json.loads(body)
+        require(
+            isinstance(access, dict)
+            and access.keys() == {"can_manage_shelters", "is_admin"}
+            and access["can_manage_shelters"] is role.startswith("shelter-")
+            and access["is_admin"] is (role == "admin"),
+            f"{role} account access flags did not match expectations",
+        )
+        print(f"PASS: {role} account access")
 
 
-def check_identity_images(client, verification_id, stage):
-    role = "adopter-b"
-    for document in ("photo_with_id", "official_id"):
-        path = f"{client.ids[role]}/{verification_id}/qa-access-{document}.png"
-        bucket = "identity-documents"
-        if stage == "draft":
-            status, current = client.download(role, bucket, path)
-            if status != 200:
-                upload_status = client.upload(role, bucket, path)
-                require(upload_status in (200, 201), f"Identity upload returned HTTP {upload_status}")
-            else:
-                require(current == PNG, "Existing identity test image has different contents")
-            metadata = client.rows(role, "identity_documents", select="object_key",
-                                   verification_id=f"eq.{verification_id}", document_type=f"eq.{document}")
-            if metadata:
-                require(exactly_one(metadata, "identity metadata")["object_key"] == path,
-                        "Existing identity document points to a different image")
-            else:
-                code = client.change(role, "POST", "identity_documents", {
-                    "verification_id": verification_id, "document_type": document,
-                    "provider": "supabase", "bucket": bucket, "object_key": path,
-                })
-                require(code == 201, f"Identity metadata registration returned HTTP {code}")
-        check_download(client, role, bucket, path, True)
-        check_download(client, "admin", bucket, path, stage == "reviewed")
-        for other in ("adopter-a", "shelter-a", "shelter-b"):
-            check_download(client, other, bucket, path, False)
-    print(f"PASS: identity image access in {stage} stage")
-    if stage == "draft":
-        print("Synthetic ID images are retained for the submitted-image check.")
+INVENTORY_FIXTURES = {
+    "shelter-a": ("QA Shelter A", [("QA Bimba", "listed"), ("QA Luna", "draft")]),
+    "shelter-b": ("QA Shelter B", [("QA Coco", "listed"), ("QA Yali", "draft")]),
+}
+
+
+def check_shelter_inventory(client):
+    for role, (name, expected_pets) in INVENTORY_FIXTURES.items():
+        shelters = client.rows(role, "shelters", **{
+            "select": "id,name,pets(id,name,age_group,listing_status)",
+            "representative_id": f"eq.{client.ids[role]}",
+            "status": "eq.approved",
+            "order": "created_at.asc,id.asc",
+            "limit": 1,
+            "pets.listing_status": "in.(listed,draft)",
+            "pets.order": "name.asc,id.asc",
+            "pets.offset": 0,
+            "pets.limit": 100,
+        })
+        shelter = exactly_one(shelters, f"{role} inventory shelter")
+        require(shelter["name"] == name, f"{role} returned the wrong shelter")
+        actual = [(pet["name"], pet["listing_status"]) for pet in shelter["pets"]]
+        require(actual == expected_pets, f"{role} returned an unexpected inventory")
+        print(f"PASS: {role} sees its expected listed and draft pets")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--phase", choices=("api", "storage", "identity-draft", "identity-reviewed"),
+    parser.add_argument("--phase", choices=("account-access", "shelter-inventory", "api", "storage"),
                         default="api")
     parser.add_argument("--verbose", action="store_true",
                         help="Show request URLs, HTTP methods and response status codes")
@@ -352,14 +354,18 @@ def main():
     key = getpass.getpass("Dev Supabase publishable key: ").strip()
     require(key.startswith("sb_publishable_"), "Use the dev publishable key (sb_publishable_...).")
     client = Client(key, verbose=args.verbose)
-    for role, email in EMAILS.items():
+    roles = INVENTORY_FIXTURES if args.phase == "shelter-inventory" else EMAILS
+    for role in roles:
+        email = EMAILS[role]
         client.login(role, getpass.getpass(f"Password for {email}: "))
-    if args.phase == "api":
+    if args.phase == "account-access":
+        check_account_access(client)
+    elif args.phase == "shelter-inventory":
+        check_shelter_inventory(client)
+    elif args.phase == "api":
         check_api(client, get_fixture_pets(client))
-    elif args.phase == "storage":
-        check_storage(client, get_fixture_pets(client))
     else:
-        check_identity(client, "draft" if args.phase == "identity-draft" else "reviewed")
+        check_storage(client, get_fixture_pets(client))
     print("All checks for this phase passed.")
 
 

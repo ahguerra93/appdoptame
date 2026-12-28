@@ -1,63 +1,70 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app_colors.dart';
 import '../../../common/widgets/app_tab_bar.dart';
 import '../../../common/widgets/profile_drawer.dart';
 import '../../../config/routing/router.dart';
-import 'shelter_adoption_session.dart';
+import '../../auth/domain/account_access.dart';
+import '../../auth/presentation/cubit/session_cubit.dart';
+import '../../auth/presentation/profile_drawer_header.dart';
 
-class ShelterTabShell extends StatefulWidget {
+class ShelterTabShell extends StatelessWidget {
   const ShelterTabShell({required this.navigationShell, super.key});
 
   final StatefulNavigationShell navigationShell;
 
   @override
-  State<ShelterTabShell> createState() => _ShelterTabShellState();
-}
-
-class _ShelterTabShellState extends State<ShelterTabShell> {
-  final _session = ShelterAdoptionSession();
-
-  @override
-  void dispose() {
-    _session.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final navigationShell = widget.navigationShell;
     final scheme = Theme.of(context).colorScheme;
+    final session = context.watch<SessionCubit>();
+    final state = session.state;
+    final access = state is SessionSignedIn ? state.access : null;
+    final isAdmin = access?.allows(AccountPermission.admin) == true;
+    final canManageShelters =
+        access?.allows(AccountPermission.manageShelters) == true;
 
     return Scaffold(
       endDrawer: ProfileDrawer(
+        header: state is SessionSignedIn
+            ? ProfileDrawerHeader(
+                key: ValueKey(state.account.id),
+                accountId: state.account.id,
+                showShelter: canManageShelters,
+              )
+            : null,
         switchLabel: 'Cambiar a la vista de adopción',
         switchIcon: Icons.pets_rounded,
         onSwitchMode: () => context.go(AppRoutes.home),
-        onOpenAdmin: () => context.go(AppRoutes.adminShelters),
-        onLogout: () => context.go(AppRoutes.login),
+        onOpenAdmin: isAdmin ? () => context.go(AppRoutes.adminShelters) : null,
+        onOpenShelterInfo: canManageShelters
+            ? () => context.pushNamed(AppRoutes.shelterInfoName)
+            : null,
+        onLogout: session.signOut,
       ),
       endDrawerEnableOpenDragGesture: false,
-      body: ShelterAdoptionScope(session: _session, child: navigationShell),
-      bottomNavigationBar: AppTabBar(
-        selectedIndex: navigationShell.currentIndex,
-        onSelected: navigationShell.goBranch,
-        tabs: [
-          (
-            label: 'Solicitudes',
-            icon: Icons.assignment_rounded,
-            color: AppColors.primaryDark,
-            foreground: Colors.white,
-          ),
-          (
-            label: 'Perros',
-            icon: Icons.pets_rounded,
-            color: scheme.primary,
-            foreground: scheme.onPrimary,
-          ),
-        ],
-      ),
+      body: navigationShell,
+      bottomNavigationBar: canManageShelters
+          ? AppTabBar(
+              selectedIndex: navigationShell.currentIndex,
+              onSelected: navigationShell.goBranch,
+              tabs: [
+                (
+                  label: 'Solicitudes',
+                  icon: Icons.assignment_rounded,
+                  color: AppColors.primaryDark,
+                  foreground: Colors.white,
+                ),
+                (
+                  label: 'Perros',
+                  icon: Icons.pets_rounded,
+                  color: scheme.primary,
+                  foreground: scheme.onPrimary,
+                ),
+              ],
+            )
+          : null,
     );
   }
 }
