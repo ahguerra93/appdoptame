@@ -8,8 +8,13 @@ enum AccountPermission { manageShelters, admin }
 abstract class AccountAccess with _$AccountAccess {
   const AccountAccess._();
 
-  const factory AccountAccess({required Set<AccountPermission> permissions}) =
-      _AccountAccess;
+  const factory AccountAccess({
+    required Set<AccountPermission> permissions,
+    String? incompleteShelterId,
+  }) = _AccountAccess;
+
+  bool get hasShelterRegistration =>
+      allows(AccountPermission.manageShelters) || incompleteShelterId != null;
 
   bool allows(AccountPermission permission) => permissions.contains(permission);
 }

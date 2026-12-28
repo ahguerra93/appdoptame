@@ -10,6 +10,8 @@ declare
     admin uuid := gen_random_uuid();
     admin_representative uuid := gen_random_uuid();
     scenario record;
+    incomplete_shelter uuid;
+    rejected_shelter uuid;
 begin
     insert into auth.users (id, email)
     select id, id || '@example.test'
@@ -39,6 +41,23 @@ begin
         (rejected_representative, 'rejected'), (admin_representative, 'approved')
     ) as fixture(owner, status);
 
+    update public.profiles
+    set first_name = 'QA', first_surname = 'Shelter', phone = '+59171234567',
+        birth_date = date '1990-01-01'
+    where id in (pending_representative, representative, admin_representative);
+    select id into strict rejected_shelter from public.shelters
+    where representative_id = rejected_representative;
+    insert into storage.objects (bucket_id, name)
+    select 'shelter-photos', id::text || '/access-qa.jpg' from public.shelters
+    where representative_id in (pending_representative, representative, admin_representative);
+    insert into public.shelter_photos (shelter_id, provider, bucket, object_key, sort_order)
+    select id, 'supabase', 'shelter-photos', id::text || '/access-qa.jpg', 0 from public.shelters
+    where representative_id in (pending_representative, representative, admin_representative);
+    insert into public.shelters (representative_id, name, phone, address, city, created_at)
+    values (pending_representative, 'Incomplete application', '+59171234567',
+        'Test address', 'La Paz', now() + interval '1 second')
+    returning id into incomplete_shelter;
+
     set local role anon;
     begin
         perform public.current_account_access();
@@ -54,7 +73,7 @@ begin
     for scenario in select * from (values
         ('adopter', adopter, false, false),
         ('approved representative', representative, true, false),
-        ('pending representative', pending_representative, false, false),
+        ('pending representative', pending_representative, true, false),
         ('rejected representative', rejected_representative, false, false),
         ('admin', admin, false, true),
         ('admin and approved representative', admin_representative, true, true)
@@ -63,9 +82,14 @@ begin
         perform set_config('request.jwt.claim.sub', scenario.user_id::text, true);
         assert public.current_account_access() = jsonb_build_object(
             'can_manage_shelters', scenario.can_manage_shelters,
+            'incomplete_shelter_id', case when scenario.user_id = rejected_representative then rejected_shelter end,
             'is_admin', scenario.is_admin
         ), 'Unexpected access for ' || scenario.label;
     end loop;
+    perform set_config('request.jwt.claim.sub', pending_representative::text, true);
+    update public.profiles set birth_date = null where id = pending_representative;
+    assert public.current_account_access()->>'incomplete_shelter_id' = incomplete_shelter::text;
+    assert not (public.current_account_access()->>'can_manage_shelters')::boolean;
 end;
 $$;
 

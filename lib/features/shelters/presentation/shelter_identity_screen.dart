@@ -3,20 +3,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../common/app_dimens.dart';
+import '../../../common/widgets/identity_document_slot.dart';
+import '../../../common/widgets/onboarding_step_screen.dart';
 import '../../../config/routing/router.dart';
 import '../../../di/di.dart';
 import '../../auth/presentation/cubit/session_cubit.dart';
 import '../domain/shelter_identity_verification.dart';
 import 'cubit/shelter_identity_cubit.dart';
 import 'pet_photo_picker.dart';
-import 'shelter_onboarding_step.dart';
 import 'shelter_photo_picker_button.dart';
 
 class ShelterIdentityScreen extends StatelessWidget {
-  const ShelterIdentityScreen({super.key, this.shelterId});
+  const ShelterIdentityScreen({
+    super.key,
+    this.shelterId,
+    this.fromManagement = false,
+  });
 
   final String? shelterId;
+  final bool fromManagement;
 
   static String? _accountId(SessionCubit cubit) => switch (cubit.state) {
     SessionSignedIn(:final account, signingOut: false) => account.id,
@@ -37,6 +42,7 @@ class ShelterIdentityScreen extends StatelessWidget {
         accountId: accountId,
         shelterId: shelterId,
         picker: getIt<PetPhotoPicker>(),
+        fromManagement: fromManagement,
       ),
     );
   }
@@ -47,10 +53,12 @@ class _ShelterIdentityPage extends StatelessWidget {
     required this.accountId,
     required this.shelterId,
     required this.picker,
+    required this.fromManagement,
   });
 
   final String accountId;
   final String? shelterId;
+  final bool fromManagement;
   final PetPhotoPicker picker;
 
   bool _isCurrent(BuildContext context) =>
@@ -61,6 +69,10 @@ class _ShelterIdentityPage extends StatelessWidget {
 
   void _viewStatus(BuildContext context) {
     if (!_isCurrent(context)) return;
+    if (fromManagement) {
+      context.pop();
+      return;
+    }
     context.pushReplacementNamed(
       AppRoutes.shelterApprovalName,
       queryParameters: {AppRoutes.shelterRegistrationId: ?shelterId},
@@ -68,8 +80,9 @@ class _ShelterIdentityPage extends StatelessWidget {
   }
 
   void _onStateChanged(BuildContext context, ShelterIdentityState state) {
-    if (state.phase == ShelterIdentityPhase.submitted ||
-        state.phase == ShelterIdentityPhase.review) {
+    if (!fromManagement &&
+        (state.phase == ShelterIdentityPhase.submitted ||
+            state.phase == ShelterIdentityPhase.review)) {
       _viewStatus(context);
     }
   }
@@ -99,7 +112,7 @@ class _ShelterIdentityPage extends StatelessWidget {
         listener: _onStateChanged,
         builder: (context, state) => PopScope(
           canPop: !state.busy,
-          child: ShelterOnboardingStep(
+          child: OnboardingStepScreen(
             title: 'Sube tus documentos',
             description:
                 'Estos son los documentos que necesitarás para verificar '
@@ -126,11 +139,13 @@ class _ShelterIdentityPage extends StatelessWidget {
       ],
       ShelterIdentityPhase.unavailable => [
         const Text(
-          'Necesitas un registro de refugio pendiente para verificar tu identidad.',
+          'No encontramos un refugio disponible para verificar tu identidad.',
         ),
         FilledButton(
-          onPressed: () => context.goNamed(AppRoutes.shelterOverviewName),
-          child: const Text('Volver al registro'),
+          onPressed: fromManagement
+              ? () => _viewStatus(context)
+              : () => context.goNamed(AppRoutes.shelterOverviewName),
+          child: Text(fromManagement ? 'Volver' : 'Volver al registro'),
         ),
       ],
       ShelterIdentityPhase.review || ShelterIdentityPhase.submitted => [
@@ -141,13 +156,17 @@ class _ShelterIdentityPage extends StatelessWidget {
         ),
         FilledButton(
           onPressed: () => _viewStatus(context),
-          child: const Text('Ver estado'),
+          child: Text(fromManagement ? 'Volver a solicitudes' : 'Ver estado'),
         ),
       ],
       _ => [
         for (final document in ShelterIdentityDocument.values)
-          _DocumentSlot(
-            document: document,
+          IdentityDocumentSlot(
+            label: switch (document) {
+              ShelterIdentityDocument.photoWithId => 'Foto con ID',
+              ShelterIdentityDocument.officialId => 'Identificación oficial',
+            },
+            uploadButtonKey: ValueKey(document),
             saved: state.saved.contains(document),
             selected: state.selected.contains(document),
             onPick: state.canPick && !state.saved.contains(document)
@@ -180,43 +199,5 @@ class _ShelterIdentityPage extends StatelessWidget {
         ),
       ],
     };
-  }
-}
-
-class _DocumentSlot extends StatelessWidget {
-  const _DocumentSlot({
-    required this.document,
-    required this.saved,
-    required this.selected,
-    required this.onPick,
-  });
-
-  final ShelterIdentityDocument document;
-  final bool saved;
-  final bool selected;
-  final VoidCallback? onPick;
-
-  @override
-  Widget build(BuildContext context) {
-    final label = switch (document) {
-      ShelterIdentityDocument.photoWithId => 'Foto con ID',
-      ShelterIdentityDocument.officialId => 'Identificación oficial',
-    };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppDimens.space8,
-      children: [
-        Text(label, style: Theme.of(context).textTheme.titleMedium),
-        if (saved)
-          const Text('Archivo guardado')
-        else
-          OutlinedButton.icon(
-            key: ValueKey(document),
-            onPressed: onPick,
-            icon: Icon(selected ? Icons.check : Icons.file_upload_outlined),
-            label: Text(selected ? 'Cambiar foto' : 'Subir archivo'),
-          ),
-      ],
-    );
   }
 }

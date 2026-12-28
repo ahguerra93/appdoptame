@@ -1,7 +1,7 @@
 import 'pet_submission.dart';
 
 abstract interface class PetCreationRepository {
-  Future<String?> findApprovedShelter(String representativeId);
+  Future<String?> findManagedShelter(String representativeId);
   Future<String> createDraft(String shelterId, PetDetails details);
   Future<PetPhotoReference?> findPhoto(String petId, int sortOrder);
   Future<void> registerPhoto(

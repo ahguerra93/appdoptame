@@ -9,7 +9,12 @@ abstract interface class ShelterAdoptionRepository {
 
   Future<ShelterAdoptionLookup> find(String representativeId, String requestId);
 
-  Future<void> decide(String requestId, ShelterAdoptionDecision decision);
+  Future<void> decide(
+    String requestId,
+    ShelterAdoptionDecision decision, {
+    String? reason,
+    bool identityRelated = false,
+  });
 }
 
 final class ShelterAdoptionConflict implements Exception {

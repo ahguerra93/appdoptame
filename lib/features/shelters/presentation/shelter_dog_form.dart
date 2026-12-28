@@ -89,6 +89,27 @@ class _ShelterDogFormState extends State<ShelterDogForm> {
     );
   }
 
+  void _selectHousing(PetHousing option, bool selected) {
+    final selection = <PetHousing>{
+      if (_housing == PetHousing.house || _housing == PetHousing.both)
+        PetHousing.house,
+      if (_housing == PetHousing.apartment || _housing == PetHousing.both)
+        PetHousing.apartment,
+    };
+    if (selected) {
+      selection.add(option);
+    } else {
+      selection.remove(option);
+    }
+    setState(() {
+      _housing = selection.length == 2
+          ? PetHousing.both
+          : selection.isEmpty
+          ? null
+          : selection.single;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final editable = widget.editable;
@@ -137,12 +158,23 @@ class _ShelterDogFormState extends State<ShelterDogForm> {
                   minLines: 3,
                   maxLines: 5,
                 ),
-                _DogDetailField<PetHousing>(
-                  label: 'Vivienda',
-                  options: {...petHousingLabels, null: 'Sin especificar'},
-                  value: _housing,
+                PetOptionChips<PetHousing>(
+                  title: 'Vivienda',
+                  options: const [PetHousing.house, PetHousing.apartment],
+                  labelOf: (housing) => petHousingLabels[housing]!,
+                  iconOf: (housing) => housing == PetHousing.house
+                      ? Icons.house_outlined
+                      : Icons.apartment_rounded,
+                  selection: {
+                    if (_housing == PetHousing.house ||
+                        _housing == PetHousing.both)
+                      PetHousing.house,
+                    if (_housing == PetHousing.apartment ||
+                        _housing == PetHousing.both)
+                      PetHousing.apartment,
+                  },
                   color: blue,
-                  onChanged: editable ? (value) => _housing = value : null,
+                  onSelected: editable ? _selectHousing : null,
                 ),
                 _DogDetailField<PetSex>(
                   label: 'Sexo',

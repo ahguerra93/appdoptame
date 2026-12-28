@@ -2,7 +2,11 @@ import 'pet_submission.dart';
 import 'shelter_registration.dart';
 
 abstract interface class ShelterRegistrationRepository {
-  Future<ShelterRegistration?> loadRegistration(String accountId);
+  Future<ShelterRegistration?> loadRegistration(
+    String accountId, {
+    String? shelterId,
+  });
+  Future<String?> loadPhone(String accountId, String shelterId);
   Future<ShelterRegistration> save(
     String accountId,
     String? shelterId,

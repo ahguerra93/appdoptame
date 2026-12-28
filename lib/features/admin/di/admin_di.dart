@@ -13,16 +13,16 @@ void registerAdmin(GetIt locator) {
   );
   locator.registerLazySingleton(() => LoadAdminShelterRequests(locator()));
   locator.registerLazySingleton(() => FindAdminShelterRequest(locator()));
-  locator.registerLazySingleton(() => ApproveAdminShelterRequest(locator()));
   locator.registerLazySingleton(() => LoadAdminShelterPhotos(locator()));
   locator.registerLazySingleton(() => LoadAdminIdentityReview(locator()));
   locator.registerLazySingleton(() => ApproveAdminIdentity(locator()));
+  locator.registerLazySingleton(() => RejectAdminIdentity(locator()));
   locator.registerFactory(() => AdminShelterListCubit(locator()));
   locator.registerFactoryParam<AdminShelterDetailCubit, String, void>(
-    (shelterId, _) =>
-        AdminShelterDetailCubit(locator(), locator(), locator(), shelterId),
+    (shelterId, _) => AdminShelterDetailCubit(locator(), locator(), shelterId),
   );
   locator.registerFactoryParam<AdminIdentityReviewCubit, String, void>(
-    (shelterId, _) => AdminIdentityReviewCubit(locator(), locator(), shelterId),
+    (shelterId, _) =>
+        AdminIdentityReviewCubit(locator(), locator(), locator(), shelterId),
   );
 }

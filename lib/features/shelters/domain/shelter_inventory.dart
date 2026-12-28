@@ -47,6 +47,7 @@ abstract class ShelterInventoryPet with _$ShelterInventoryPet {
 abstract class ShelterInventory with _$ShelterInventory {
   const factory ShelterInventory({
     required String shelterName,
+    @Default(false) bool identityVerified,
     required List<ShelterInventoryPet> pets,
   }) = _ShelterInventory;
 }

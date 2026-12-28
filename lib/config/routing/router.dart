@@ -23,9 +23,12 @@ import '../../features/pets/presentation/pet_filters_screen.dart';
 import '../../features/pets/presentation/pets_dashboard_screen.dart';
 import '../../features/pets/presentation/pets_tab_shell.dart';
 import '../../features/shelters/presentation/shelter_add_dog_screen.dart';
+import '../../features/shelters/presentation/adopter_identity_review_screen.dart';
 import '../../features/shelters/presentation/shelter_adoption_detail_screen.dart';
 import '../../features/shelters/presentation/shelter_approval_screen.dart';
 import '../../features/shelters/presentation/shelter_data_screen.dart';
+import '../../features/shelters/presentation/shelter_photos_screen.dart';
+import '../../features/shelters/presentation/shelter_info_screen.dart';
 import '../../features/shelters/presentation/shelter_dog_detail_screen.dart';
 import '../../features/shelters/presentation/shelter_dogs_screen.dart';
 import '../../features/shelters/presentation/shelter_edit_dog_screen.dart';
@@ -60,11 +63,16 @@ abstract final class AppRoutes {
   static const shelterProfileName = 'shelter-profile';
   static const shelterData = 'datos-del-refugio';
   static const shelterDataName = 'shelter-data';
+  static const shelterPhotosName = 'shelter-photos';
+  static const shelterPhotos = 'fotos';
   static const shelterVerificationName = 'shelter-verification';
+  static const managedShelterVerificationName = 'managed-shelter-verification';
   static const shelterRegistrationId = 'shelterId';
   static const shelterApproval = 'aprobacion';
   static const shelterApprovalName = 'shelter-approval';
   static const shelterRequests = '/refugio/solicitudes';
+  static const shelterInfoName = 'shelter-info';
+  static const shelterInfo = 'informacion';
   static const shelterDogs = '/refugio/perros';
   static const shelterAddDog = 'nuevo';
   static const shelterAddDogName = 'shelter-add-dog';
@@ -75,6 +83,7 @@ abstract final class AppRoutes {
   static const shelterEditDogName = 'shelter-edit-dog';
   static const shelterAdoptionId = 'adoptionId';
   static const shelterAdoptionDetail = ':$shelterAdoptionId';
+  static const shelterAdopterIdentity = 'identidad';
   static const shelterRequestDetailName = 'shelter-request-detail';
   static const shelterInProgressDetailName = 'shelter-in-progress-detail';
   static const _admin = 'administracion';
@@ -143,14 +152,24 @@ abstract final class AppRouter {
         access == null && !accessCheckFailed
             ? (path == AppRoutes.session ? null : AppRoutes.session)
             : _landingLocation(access),
+      SessionSignedIn(:final access) when mode == AppRoutes.shelter =>
+        _shelterRedirect(access),
       SessionSignedIn(:final access) =>
-        (mode == AppRoutes.shelter &&
-                    access?.allows(AccountPermission.manageShelters) != true) ||
-                (mode == AppRoutes._admin &&
-                    access?.allows(AccountPermission.admin) != true)
+        mode == AppRoutes._admin &&
+                access?.allows(AccountPermission.admin) != true
             ? AppRoutes.home
             : null,
     };
+  }
+
+  static String? _shelterRedirect(AccountAccess? access) {
+    if (access?.allows(AccountPermission.manageShelters) == true) return null;
+    final shelterId = access?.incompleteShelterId;
+    if (shelterId == null) return AppRoutes.home;
+    return Uri(
+      path: '${AppRoutes.home}/${AppRoutes.shelter}',
+      queryParameters: {AppRoutes.shelterRegistrationId: shelterId},
+    ).toString();
   }
 
   static String _landingLocation(AccountAccess? access) {
@@ -182,26 +201,57 @@ abstract final class AppRouter {
                       parentNavigatorKey: rootNavigatorKey,
                       path: AppRoutes.shelter,
                       name: AppRoutes.shelterOverviewName,
-                      builder: (context, state) =>
-                          const ShelterOverviewScreen(),
+                      builder: (context, state) => ShelterOverviewScreen(
+                        shelterId: state
+                            .uri
+                            .queryParameters[AppRoutes.shelterRegistrationId],
+                      ),
                       routes: [
                         GoRoute(
                           parentNavigatorKey: rootNavigatorKey,
                           path: AppRoutes.completeProfile,
                           name: AppRoutes.shelterProfileName,
-                          builder: (context, state) =>
-                              CompleteProfileScreen.shelter(
-                                onContinue: () => context.pushNamed(
-                                  AppRoutes.shelterDataName,
-                                ),
+                          builder: (context, state) {
+                            final shelterId =
+                                state.uri.queryParameters[AppRoutes
+                                    .shelterRegistrationId];
+                            return CompleteProfileScreen.shelter(
+                              shelterId: shelterId,
+                              onContinue: () => context.pushNamed(
+                                shelterId == null
+                                    ? AppRoutes.shelterDataName
+                                    : AppRoutes.shelterApprovalName,
+                                extra: shelterId == null
+                                    ? null
+                                    : ShelterApprovalOrigin
+                                          .registrationCompleted,
+                                queryParameters: {
+                                  AppRoutes.shelterRegistrationId: ?shelterId,
+                                },
                               ),
+                            );
+                          },
                           routes: [
                             GoRoute(
                               parentNavigatorKey: rootNavigatorKey,
                               path: AppRoutes.shelterData,
                               name: AppRoutes.shelterDataName,
-                              builder: (context, state) =>
-                                  const ShelterDataScreen(),
+                              builder: (context, state) => ShelterDataScreen(
+                                shelterId:
+                                    state.uri.queryParameters[AppRoutes
+                                        .shelterRegistrationId],
+                              ),
+                            ),
+                            GoRoute(
+                              parentNavigatorKey: rootNavigatorKey,
+                              path:
+                                  '${AppRoutes.shelterData}/${AppRoutes.shelterPhotos}',
+                              name: AppRoutes.shelterPhotosName,
+                              builder: (context, state) => ShelterPhotosScreen(
+                                shelterId:
+                                    state.uri.queryParameters[AppRoutes
+                                        .shelterRegistrationId],
+                              ),
                             ),
                             // Preserve the verification URL with profile as its Back destination.
                             GoRoute(
@@ -222,7 +272,15 @@ abstract final class AppRouter {
                                   '${AppRoutes.shelterData}/${AppRoutes.idVerification}/${AppRoutes.shelterApproval}',
                               name: AppRoutes.shelterApprovalName,
                               builder: (context, state) =>
-                                  const ShelterApprovalScreen(),
+                                  ShelterApprovalScreen(
+                                    justCompletedRegistration:
+                                        state.extra ==
+                                        ShelterApprovalOrigin
+                                            .registrationCompleted,
+                                    shelterId:
+                                        state.uri.queryParameters[AppRoutes
+                                            .shelterRegistrationId],
+                                  ),
                             ),
                           ],
                         ),
@@ -348,8 +406,37 @@ abstract final class AppRouter {
             routes: [
               GoRoute(
                 path: AppRoutes.shelterRequests,
-                builder: (context, state) => const ShelterRequestsScreen(),
+                builder: (context, state) => ShelterRequestsScreen(
+                  justCompletedRegistration:
+                      state.extra ==
+                      ShelterApprovalOrigin.registrationCompleted,
+                ),
                 routes: [
+                  GoRoute(
+                    parentNavigatorKey: rootNavigatorKey,
+                    path: AppRoutes.shelterInfo,
+                    name: AppRoutes.shelterInfoName,
+                    builder: (_, _) => const ShelterInfoScreen(),
+                  ),
+                  GoRoute(
+                    parentNavigatorKey: rootNavigatorKey,
+                    path: AppRoutes.idVerification,
+                    name: AppRoutes.managedShelterVerificationName,
+                    redirect: (_, state) {
+                      final id = state
+                          .uri
+                          .queryParameters[AppRoutes.shelterRegistrationId];
+                      return id == null || id.trim().isEmpty
+                          ? AppRoutes.shelterRequests
+                          : null;
+                    },
+                    builder: (_, state) => ShelterIdentityScreen(
+                      shelterId: state
+                          .uri
+                          .queryParameters[AppRoutes.shelterRegistrationId],
+                      fromManagement: true,
+                    ),
+                  ),
                   _adoptionDetailRoute(AppRoutes.shelterRequestDetailName),
                 ],
               ),
@@ -409,6 +496,14 @@ abstract final class AppRouter {
     builder: (context, state) => ShelterAdoptionDetailScreen(
       adoptionId: state.pathParameters[AppRoutes.shelterAdoptionId]!,
     ),
+    routes: [
+      GoRoute(
+        path: AppRoutes.shelterAdopterIdentity,
+        builder: (_, state) => AdopterIdentityReviewScreen(
+          requestId: state.pathParameters[AppRoutes.shelterAdoptionId]!,
+        ),
+      ),
+    ],
   );
 
   static StatefulShellBranch _adminMode() => StatefulShellBranch(

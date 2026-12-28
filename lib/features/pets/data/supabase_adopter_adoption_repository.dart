@@ -1,10 +1,13 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../common/data/adoption_status_wire.dart';
+import '../../../common/data/adoption_request_photo.dart';
 import '../../../common/domain/adoption_status.dart';
 import '../domain/adopter_adoption_repository.dart';
 import '../domain/adopter_adoption_request.dart';
+import '../domain/adoption_request_readiness.dart';
 import 'adopter_adoption_row.dart';
+import 'adoption_request_readiness_response.dart';
 
 final class SupabaseAdopterAdoptionRepository
     implements AdopterAdoptionRepository {
@@ -20,31 +23,106 @@ final class SupabaseAdopterAdoptionRepository
     required String accountId,
     required int page,
   }) async {
-    _requireAccount(accountId);
-    final offset = page * _pageSize;
-    final rows = await _client
-        .from('adoption_requests')
-        .select('''
-          id, pet_id, status, created_at, approved_at, review_due_at, closed_at,
-          pet:pets!adoption_requests_pet_id_fkey(id, name)
-        ''')
-        .eq('applicant_id', accountId)
-        .inFilter('status', [
-          AdoptionStatus.awaitingVerification.wireName,
-          AdoptionStatus.pending.wireName,
-          AdoptionStatus.inProgress.wireName,
-        ])
-        .order('created_at', ascending: false)
-        .order('id', ascending: false)
-        .range(offset, offset + _pageSize)
+    final session = await _getSession(accountId);
+    final response = await _client.functions
+        .invoke(
+          'list-adoption-requests',
+          headers: {'Authorization': 'Bearer ${session.accessToken}'},
+          body: {
+            'scope': 'adopter',
+            'statuses': [
+              AdoptionStatus.awaitingVerification.wireName,
+              AdoptionStatus.pending.wireName,
+              AdoptionStatus.inProgress.wireName,
+            ],
+            'page': page,
+            'page_size': _pageSize,
+          },
+        )
         .timeout(_timeout);
     _requireAccount(accountId);
+    final data = response.data;
+    if (data is! Map ||
+        data['requests'] is! List ||
+        data['has_more'] is! bool) {
+      throw const FormatException('Invalid adoption request page');
+    }
     return AdopterAdoptionPage(
       entries: [
-        for (final row in rows.take(_pageSize))
-          AdopterAdoptionRow.fromResponse(row).toEntity(),
+        for (final row in data['requests'] as List)
+          _mapRequest(Map<String, dynamic>.from(row as Map)),
       ],
-      hasMore: rows.length > _pageSize,
+      hasMore: data['has_more'] as bool,
+    );
+  }
+
+  AdopterAdoptionRequest _mapRequest(Map<String, dynamic> row) {
+    final photo = adoptionRequestPhoto(row['pet']);
+    return AdopterAdoptionRow.fromResponse(
+      row,
+    ).toEntity(coverPhotoUrl: photo.url, coverPhotoExpiresAt: photo.expiresAt);
+  }
+
+  @override
+  Future<AdoptionRequestReadiness> ensure({
+    required String accountId,
+    required String petId,
+  }) async {
+    final session = await _getSession(accountId);
+    final Object? response = await _client
+        .rpc('ensure_adoption_request', params: {'p_pet_id': petId})
+        .setHeader('Authorization', 'Bearer ${session.accessToken}')
+        .timeout(_timeout);
+    _requireAccount(accountId);
+    final readiness = AdoptionRequestReadinessResponse.fromResponse(response)
+        .toEntity();
+    if (readiness.requestId?.trim().isNotEmpty != true ||
+        readiness.requestStatus == null) {
+      throw const FormatException('Missing ensured adoption request');
+    }
+    return _withRejectionReason(readiness, accountId, session.accessToken);
+  }
+
+  @override
+  Future<AdoptionRequestReadiness> loadReadiness({
+    required String accountId,
+    required String petId,
+    String? requestId,
+  }) async {
+    final session = await _getSession(accountId);
+    final Object? response = await _client
+        .rpc(
+          'adoption_request_readiness',
+          params: {'p_pet_id': petId, 'p_request_id': ?requestId},
+        )
+        .setHeader('Authorization', 'Bearer ${session.accessToken}')
+        .timeout(_timeout);
+    _requireAccount(accountId);
+    final readiness = AdoptionRequestReadinessResponse.fromResponse(response)
+        .toEntity();
+    return _withRejectionReason(readiness, accountId, session.accessToken);
+  }
+
+  Future<AdoptionRequestReadiness> _withRejectionReason(
+    AdoptionRequestReadiness readiness,
+    String accountId,
+    String accessToken,
+  ) async {
+    if (readiness.requestStatus != AdoptionStatus.rejected ||
+        readiness.requestId == null) {
+      return readiness;
+    }
+    final row = await _client
+        .from('adoption_requests')
+        .select('rejection_reason')
+        .eq('id', readiness.requestId!)
+        .eq('applicant_id', accountId)
+        .setHeader('Authorization', 'Bearer $accessToken')
+        .maybeSingle()
+        .timeout(_timeout);
+    _requireAccount(accountId);
+    return readiness.copyWith(
+      rejectionReason: row?['rejection_reason'] as String?,
     );
   }
 
@@ -54,10 +132,7 @@ final class SupabaseAdopterAdoptionRepository
     required String petId,
     required bool homeVisitConsented,
   }) async {
-    if (_requireAccount(accountId).isExpired) {
-      await _client.auth.getSession().timeout(_timeout);
-    }
-    final session = _requireAccount(accountId);
+    final session = await _getSession(accountId);
     final Object? response = await _client
         .rpc(
           'submit_adoption_request',
@@ -86,6 +161,14 @@ final class SupabaseAdopterAdoptionRepository
       return requestId;
     }
     throw const FormatException('Invalid adoption request response');
+  }
+
+  Future<Session> _getSession(String accountId) async {
+    final session = _requireAccount(accountId);
+    if (!session.isExpired) return session;
+
+    await _client.auth.getSession().timeout(_timeout);
+    return _requireAccount(accountId);
   }
 
   Session _requireAccount(String accountId) {

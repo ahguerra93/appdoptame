@@ -8,6 +8,7 @@ declare
     reviewer uuid := gen_random_uuid();
     approved_id uuid := gen_random_uuid();
     pending_id uuid := gen_random_uuid();
+    incomplete_id uuid := gen_random_uuid();
     rejected_id uuid := gen_random_uuid();
     directory_rows jsonb;
 begin
@@ -16,6 +17,9 @@ begin
     from unnest(array[adopter, representative, reviewer]) as account(id);
 
     insert into public.profiles (id) values (adopter), (representative), (reviewer);
+    update public.profiles
+    set first_name = 'QA', first_surname = 'Shelter', phone = '+59171234567',
+        birth_date = date '1990-01-01' where id = representative;
 
     insert into public.shelters (
         id, representative_id, name, contact_email, phone, address, city,
@@ -27,8 +31,16 @@ begin
         case when status <> 'pending' then now() end,
         case when status = 'rejected' then 'Test rejection' end
     from (values
-        (approved_id, 'approved'), (pending_id, 'pending'), (rejected_id, 'rejected')
+        (approved_id, 'approved'), (pending_id, 'pending'),
+        (rejected_id, 'rejected'), (incomplete_id, 'pending')
     ) as fixture(id, status);
+
+    insert into storage.objects (bucket_id, name)
+    select 'shelter-photos', id::text || '/directory-qa.jpg'
+    from unnest(array[approved_id, pending_id, rejected_id]) as ids(id);
+    insert into public.shelter_photos (shelter_id, provider, bucket, object_key, sort_order)
+    select id, 'supabase', 'shelter-photos', id::text || '/directory-qa.jpg', 0
+    from unnest(array[approved_id, pending_id, rejected_id]) as ids(id);
 
     set local role anon;
     begin
@@ -40,13 +52,14 @@ begin
 
     set local role authenticated;
     perform set_config('request.jwt.claim.sub', adopter::text, true);
-    select jsonb_agg(to_jsonb(entry)) into directory_rows
+    select jsonb_object_agg(entry.id, to_jsonb(entry) - 'id') into directory_rows
     from public.list_approved_shelters() entry
-    where entry.id in (approved_id, pending_id, rejected_id);
+    where entry.id in (approved_id, pending_id, rejected_id, incomplete_id);
 
-    if directory_rows is distinct from jsonb_build_array(jsonb_build_object(
-        'id', approved_id, 'name', 'Directory test shelter', 'city', 'La Paz'
-    )) then
+    if directory_rows is distinct from jsonb_build_object(
+        approved_id, jsonb_build_object('name', 'Directory test shelter', 'city', 'La Paz', 'identity_verified', false),
+        pending_id, jsonb_build_object('name', 'Directory test shelter', 'city', 'La Paz', 'identity_verified', false)
+    ) then
         raise exception 'Unexpected shelter directory response';
     end if;
 
@@ -56,6 +69,18 @@ begin
     ) then
         raise exception 'Adopter can read shelter onboarding records';
     end if;
+    perform set_config('request.jwt.claim.sub', representative::text, true);
+    update public.shelters set city = ' ' where id = approved_id;
+    perform set_config('request.jwt.claim.sub', adopter::text, true);
+    assert not exists (select 1 from public.list_approved_shelters() where id = approved_id);
+    perform set_config('request.jwt.claim.sub', representative::text, true);
+    assert (public.save_shelter_registration(
+        'Directory test shelter', '+12025550100', 'Private test address', 'La Paz',
+        p_shelter_id => approved_id
+    )).status = 'approved';
+    perform set_config('request.jwt.claim.sub', adopter::text, true);
+    assert exists (select 1 from public.list_approved_shelters() where id = approved_id);
+
     reset role;
 end;
 $$;

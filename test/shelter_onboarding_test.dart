@@ -3,6 +3,7 @@ import 'dart:ui' show Tristate;
 
 import 'package:appdoptame/common/domain/bolivian_department.dart';
 import 'package:appdoptame/config/routing/router.dart';
+import 'package:appdoptame/features/auth/domain/account_access.dart';
 import 'package:appdoptame/features/shelters/domain/shelter_identity_verification.dart';
 import 'package:appdoptame/features/shelters/domain/shelter_registration.dart';
 import 'package:appdoptame/features/shelters/presentation/pet_photo_picker.dart';
@@ -11,20 +12,26 @@ import 'package:appdoptame/features/shelters/domain/shelter_registration_readine
 import 'package:flutter/semantics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/complete_profile_form.dart';
 import 'support/fake_auth.dart';
 import 'support/fake_pet_creation.dart';
+import 'support/fake_personal_profile.dart';
 import 'support/fake_shelter_identity.dart';
 import 'support/fake_shelter_registration.dart';
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   testWidgets('Shows completed steps and refreshes readiness on return', (
     tester,
   ) async {
-    var readiness = _pending.copyWith(shelterPhotosCompleted: false);
+    var readiness = _pending.copyWith(
+      shelterPhotosCompleted: false,
+      registrationComplete: false,
+    );
     var loads = 0;
-    final router = await pumpSignedInApp(
+    await pumpSignedInApp(
       tester,
       initialLocation: _overviewLocation,
       readinessRepository: FakeShelterRegistrationReadinessRepository(() async {
@@ -36,104 +43,88 @@ void main() {
     expect(loads, 1);
     expect(find.byIcon(Icons.check), findsNWidgets(2));
     expect(
-      _stepSemantics(tester, 'Completa tu perfil').label,
+      _stepSemantics(tester, 'Datos de contacto').label,
       contains('Completado'),
     );
-    expect(
-      _stepSemantics(tester, 'Verifica tu identidad').label,
-      contains('Completado'),
-    );
+    expect(find.text('Verifica tu identidad'), findsNothing);
     expect(
       _stepSemantics(
         tester,
-        'Completa los datos y fotos del refugio',
+        'Agrega fotos del refugio',
       ).flagsCollection.isSelected,
       Tristate.isTrue,
     );
-    expect(find.text('Espera la aprobación'), findsOneWidget);
-    expect(find.text('En espera de aprobación'), findsNothing);
+    expect(find.text('Completa el registro'), findsOneWidget);
+    expect(find.text('Tu refugio está activo'), findsNothing);
 
     expect(find.text('Comenzar'), findsNothing);
     await tapAction(tester, 'Continuar');
-    expect(find.text('Datos del refugio'), findsOneWidget);
+    expect(find.text('Fotos del refugio'), findsOneWidget);
     expect(find.text('Completa tus datos', skipOffstage: false), findsNothing);
-    readiness = _pending.copyWith(readyForReview: true);
+    readiness = _pending.copyWith(registrationComplete: true);
     await tester.tap(find.byTooltip('Volver'));
     await tester.pumpAndSettle();
 
     expect(loads, 2);
-    expect(find.byIcon(Icons.check), findsNWidgets(3));
-    expect(find.text('En espera de aprobación'), findsOneWidget);
+    expect(find.byIcon(Icons.check), findsOneWidget);
+    expect(find.text('Tu refugio está activo'), findsOneWidget);
 
-    await tapAction(tester, 'Continuar');
-    expect(router.routeInformationProvider.value.uri.path, AppRoutes.home);
-    expect(find.byKey(const Key('homeShelterTile')), findsOneWidget);
-    expect(find.text('Registra tu refugio', skipOffstage: false), findsNothing);
-  });
-
-  testWidgets('Continue opens identity verification when it is the next step', (
-    tester,
-  ) async {
-    final identity = FakeShelterIdentityRepository();
-    final scopes = <String?>[];
-    await pumpSignedInApp(
-      tester,
-      initialLocation: _overviewLocation,
-      readinessRepository: FakeShelterRegistrationReadinessRepository(
-        () async => _pending.copyWith(identityVerified: false),
-        onLoad: scopes.add,
-      ),
-      shelterIdentityRepository: identity,
-    );
-
-    await tapAction(tester, 'Continuar');
-    expect(find.text('Sube tus documentos'), findsOneWidget);
-    expect(scopes, [null, 'shelter-id']);
-    expect(identity.starts, ['shelter-id']);
-    expect(find.text('Completa tus datos', skipOffstage: false), findsNothing);
-    expect(find.text('Datos del refugio', skipOffstage: false), findsNothing);
-
-    await tester.tap(find.byTooltip('Volver'));
-    await tester.pumpAndSettle();
-    expect(find.text('Registra tu refugio'), findsOneWidget);
+    await tapAction(tester, 'Ver estado');
+    expect(find.text('Tu refugio está activo'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Continuar'), findsOneWidget);
   });
 
   testWidgets(
-    'Reopening registration with a submitted identity shows approval',
+    'A complete registration can open approval without starting verification',
     (tester) async {
       final identity = FakeShelterIdentityRepository();
-      final router = await pumpSignedInApp(
+      final scopes = <String?>[];
+      await pumpSignedInApp(
         tester,
         initialLocation: _overviewLocation,
         readinessRepository: FakeShelterRegistrationReadinessRepository(
-          () async => _pending.copyWith(
-            identityVerified: false,
-            identityUnderReview: true,
-          ),
+          () async => _pending.copyWith(identityVerified: false),
+          onLoad: scopes.add,
         ),
         shelterIdentityRepository: identity,
       );
 
-      expect(find.text('En espera de aprobación'), findsOneWidget);
+      await tapAction(tester, 'Ver estado');
+      expect(find.text('Tu refugio está activo'), findsOneWidget);
       expect(
-        find.textContaining('Ya recibimos tus documentos'),
+        find.textContaining('Ya apareces en el directorio'),
         findsOneWidget,
       );
-      expect(
-        find.byType(ShelterIdentityScreen, skipOffstage: false),
-        findsNothing,
-      );
+      expect(find.text('Pendiente: verificar identidad'), findsOneWidget);
+      expect(scopes, [null, 'shelter-id']);
       expect(identity.starts, isEmpty);
-
-      await tester.tap(find.byTooltip('Volver'));
-      await tester.pumpAndSettle();
-      expect(router.routeInformationProvider.value.uri.path, AppRoutes.home);
-      expect(find.byKey(const Key('homeShelterTile')), findsOneWidget);
     },
   );
 
+  testWidgets('Identity under review does not skip incomplete shelter photos', (
+    tester,
+  ) async {
+    await pumpSignedInApp(
+      tester,
+      initialLocation: _overviewLocation,
+      readinessRepository: FakeShelterRegistrationReadinessRepository(
+        () async => _pending.copyWith(
+          shelterPhotosCompleted: false,
+          identityVerified: false,
+          identityStatus: ShelterIdentityStatus.pending,
+          registrationComplete: false,
+        ),
+      ),
+    );
+
+    expect(find.text('Registra tu refugio'), findsOneWidget);
+    expect(find.text('Tu refugio está activo'), findsNothing);
+    await tapAction(tester, 'Continuar');
+    expect(find.text('Fotos del refugio'), findsOneWidget);
+  });
+
   for (final (status, label) in [
-    (ShelterRegistrationStatus.approved, 'Refugio aprobado'),
+    (ShelterRegistrationStatus.approved, 'Tu refugio está activo'),
     (ShelterRegistrationStatus.rejected, 'Solicitud rechazada'),
   ]) {
     testWidgets('Shows final shelter status ${status.name}', (tester) async {
@@ -141,22 +132,56 @@ void main() {
         tester,
         initialLocation: _overviewLocation,
         readinessRepository: FakeShelterRegistrationReadinessRepository(
-          () async =>
-              _pending.copyWith(shelterStatus: status, identityVerified: false),
+          () async => _pending.copyWith(
+            shelterStatus: status,
+            identityVerified: false,
+            registrationComplete: status == ShelterRegistrationStatus.approved,
+          ),
         ),
       );
 
       expect(find.text(label), findsOneWidget);
-      expect(find.text('En espera de aprobación'), findsNothing);
       expect(
-        _stepSemantics(
-          tester,
-          'Verifica tu identidad',
-        ).flagsCollection.isSelected,
-        Tristate.none,
+        find.text('Continuar'),
+        status == ShelterRegistrationStatus.approved
+            ? findsNothing
+            : findsOneWidget,
       );
+      if (status == ShelterRegistrationStatus.approved) {
+        expect(_stepSemantics(tester, label).label, contains('Completado'));
+        expect(find.text('Verifica tu identidad'), findsNothing);
+        expect(find.text('Datos de contacto'), findsNothing);
+        expect(find.text('Completa los datos del refugio'), findsNothing);
+        expect(find.text('Agrega fotos del refugio'), findsNothing);
+      } else {
+        expect(
+          _stepSemantics(
+            tester,
+            'Datos de contacto',
+          ).flagsCollection.isSelected,
+          Tristate.none,
+        );
+      }
     });
   }
+
+  testWidgets('Rejected requests return to shelter data for resubmission', (
+    tester,
+  ) async {
+    await pumpSignedInApp(
+      tester,
+      initialLocation: _overviewLocation,
+      readinessRepository: FakeShelterRegistrationReadinessRepository(
+        () async => _pending.copyWith(
+          shelterStatus: ShelterRegistrationStatus.rejected,
+          shelterPhotosCompleted: false,
+          registrationComplete: false,
+        ),
+      ),
+    );
+    await tapAction(tester, 'Continuar');
+    expect(find.text('Datos del refugio'), findsOneWidget);
+  });
 
   testWidgets('Shows loading and retries a failed readiness request', (
     tester,
@@ -171,7 +196,7 @@ void main() {
         loads++;
         return loads == 1
             ? response.future
-            : Future.value(_pending.copyWith(readyForReview: true));
+            : Future.value(_pending.copyWith(registrationComplete: true));
       }),
     );
     await tester.pump();
@@ -186,11 +211,212 @@ void main() {
     );
     await tapAction(tester, 'Reintentar');
     expect(loads, 2);
-    expect(find.text('En espera de aprobación'), findsOneWidget);
+    expect(find.text('Tu refugio está activo'), findsOneWidget);
+  });
+
+  testWidgets('Submits a pending shelter and opens its full dashboard', (
+    tester,
+  ) async {
+    final identity = FakeShelterIdentityRepository();
+    final registration = FakeShelterRegistrationRepository();
+    var contactSaved = false;
+    final picker = FakePetPhotoPicker(photos: [testPhoto('selected-photo')]);
+    final auth = FakeAuthRepository.signedIn()
+      ..checkAccess = (_) async => AccountAccess(
+        permissions: {if (contactSaved) AccountPermission.manageShelters},
+        incompleteShelterId: contactSaved
+            ? null
+            : registration.registration?.id,
+      );
+    final router = await pumpSignedInApp(
+      tester,
+      auth: auth,
+      initialLocation: AppRoutes.home,
+      photoPicker: picker,
+      shelterIdentityRepository: identity,
+      shelterRegistrationRepository: registration,
+      personalProfileRepository: FakePersonalProfileRepository(
+        onSave: (_, profile) async {
+          expect(profile.phone, '+59171234567');
+          contactSaved = true;
+          return profile;
+        },
+      ),
+      readinessRepository: FakeShelterRegistrationReadinessRepository(() async {
+        final readiness = await registration.load();
+        return readiness.copyWith(
+          profileCompleted: contactSaved,
+          registrationComplete:
+              contactSaved && readiness.shelterPhotosCompleted,
+        );
+      }),
+    );
+
+    final shelterTile = find.byKey(const Key('homeShelterTile'));
+    final shelterAction = find.descendant(
+      of: shelterTile,
+      matching: find.text('Ver Más'),
+    );
+    await tester.ensureVisible(shelterAction);
+    await tester.tap(shelterAction);
+    await tester.pumpAndSettle();
+    expect(find.text('Registra tu refugio'), findsOneWidget);
+    expect(find.bySemanticsLabel('Adopta'), findsNothing);
+
+    final steps = [
+      'Completa los datos del refugio',
+      'Agrega fotos del refugio',
+      'Datos de contacto',
+      'Completa el registro',
+    ];
+    var previousTop = double.negativeInfinity;
+    for (final step in steps) {
+      final label = find.text(step);
+      expect(label, findsOneWidget);
+      final top = tester.getTopLeft(label).dy;
+      expect(top, greaterThan(previousTop));
+      previousTop = top;
+    }
+
+    await tapAction(tester, 'Comenzar');
+    expect(find.text('Datos del refugio'), findsOneWidget);
+    for (final label in [
+      'Nombre del refugio',
+      'Número celular',
+      'Correo de contacto (opcional)',
+      'Dirección',
+      'Departamento',
+      'Ciudad',
+    ]) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.textContaining('Código postal'), findsNothing);
+    expect(find.byType(EditableText), findsNWidgets(5));
+    expect(
+      tester.getTopLeft(find.byType(DropdownButton<BolivianDepartment>)).dy,
+      lessThan(tester.getTopLeft(profileField('Ciudad')).dy),
+    );
+    await enterProfileFields(tester, _requiredShelterFields);
+
+    await tapAction(tester, 'Continuar');
+    expect(find.text('Fotos del refugio'), findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Subir foto'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Elegir de la galería'));
+    await tester.pumpAndSettle();
+    await tapAction(tester, 'Continuar');
+    expect(find.text('Registra tu refugio'), findsOneWidget);
+    await tapAction(tester, 'Continuar');
+    expect(find.text('Datos de contacto'), findsOneWidget);
+    expect(profileField('Dirección'), findsNothing);
+    expect(profileField('Ciudad'), findsNothing);
+    expect(find.byType(DropdownButton<BolivianDepartment>), findsNothing);
+    expect(
+      tester.widget<TextField>(profileField('Número celular')).controller!.text,
+      '712-34567',
+    );
+    expect(registration.phoneLoads, [
+      (FakeAuthRepository.testAccount.id, 'shelter-id'),
+    ]);
+    await enterProfileFields(tester, {
+      'Nombre': 'Ana',
+      'Primer apellido': 'Pérez',
+    });
+    await selectProfileBirthDate(tester);
+    await tapAction(tester, 'Guardar');
+    expect(find.text('Tu refugio está activo'), findsOneWidget);
+    expect(identity.starts, isEmpty);
+
+    await _openVerificationInfo(tester);
+    await tester.tap(find.widgetWithText(TextButton, 'Verificar identidad'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sube tus documentos'), findsOneWidget);
+    expect(identity.starts, ['shelter-id']);
+
+    await tester.tap(find.byTooltip('Volver'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tu refugio está activo'), findsOneWidget);
+    await tapAction(tester, 'Continuar');
+    expect(
+      router.routeInformationProvider.value.uri.path,
+      AppRoutes.shelterRequests,
+    );
+    expect(find.text('Solicitudes de adopción'), findsOneWidget);
+    final success = find.widgetWithText(
+      SnackBar,
+      'Tu refugio está activo. Ya puedes publicar mascotas.',
+    );
+    expect(success, findsOneWidget);
+    expect(find.text('Tu refugio está activo'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(success, findsNothing);
+    expect(find.bySemanticsLabel('Perros'), findsOneWidget);
+    expect(picker.picks, [(PetPhotoSource.gallery, 5)]);
   });
 
   testWidgets(
-    'Saves the shelter and submits identity before opening approval',
+    'An approved shelter can replace a missing photo and return to its dashboard',
+    (tester) async {
+      final registration = FakeShelterRegistrationRepository(
+        registration: const ShelterRegistration(
+          id: 'shelter-id',
+          status: ShelterRegistrationStatus.approved,
+          details: ShelterRegistrationDetails(
+            name: 'Refugio Patitas',
+            phone: '+59171234567',
+            address: 'Av. Central 12',
+            city: 'La Paz',
+          ),
+        ),
+      );
+      final picker = FakePetPhotoPicker(photos: [testPhoto('new-cover')]);
+      final auth = FakeAuthRepository.signedIn()
+        ..checkAccess = (_) async => AccountAccess(
+          permissions: {
+            if (registration.photos.isNotEmpty)
+              AccountPermission.manageShelters,
+          },
+          incompleteShelterId: registration.photos.isEmpty
+              ? 'shelter-id'
+              : null,
+        );
+      final router = await pumpSignedInApp(
+        tester,
+        auth: auth,
+        initialLocation: AppRoutes.shelterRequests,
+        shelterRegistrationRepository: registration,
+        photoPicker: picker,
+        readinessRepository: FakeShelterRegistrationReadinessRepository(
+          () async => _pending.copyWith(
+            shelterStatus: ShelterRegistrationStatus.approved,
+            shelterPhotosCompleted: registration.photos.isNotEmpty,
+            registrationComplete: registration.photos.isNotEmpty,
+          ),
+        ),
+      );
+
+      expect(find.text('Registra tu refugio'), findsOneWidget);
+      await tapAction(tester, 'Continuar');
+      expect(find.text('Fotos del refugio'), findsOneWidget);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Subir foto'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Elegir de la galería'));
+      await tester.pumpAndSettle();
+      await tapAction(tester, 'Continuar');
+      expect(find.text('Tu refugio está activo'), findsOneWidget);
+      expect(registration.photos.single.objectKey, 'shelter-id/new-cover.jpg');
+      await tapAction(tester, 'Continuar');
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        AppRoutes.shelterRequests,
+      );
+      expect(find.text('Solicitudes de adopción'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Approved shelter can verify from Solicitudes and retry uploads',
     (tester) async {
       var failOfficialId = true;
       var failSubmit = true;
@@ -198,7 +424,7 @@ void main() {
         ..beforeAttach = (document) async {
           if (document == ShelterIdentityDocument.officialId &&
               failOfficialId) {
-            throw TimeoutException('upload');
+            throw TimeoutException('attach');
           }
         }
         ..beforeSubmit = () async {
@@ -207,80 +433,36 @@ void main() {
       final picker = FakePetPhotoPicker(photos: [testPhoto('selected-photo')]);
       await pumpSignedInApp(
         tester,
-        initialLocation: AppRoutes.home,
-        photoPicker: picker,
+        initialLocation: AppRoutes.shelterRequests,
         shelterIdentityRepository: identity,
+        photoPicker: picker,
+        readinessRepository: FakeShelterRegistrationReadinessRepository(
+          () async => _pending.copyWith(
+            shelterStatus: ShelterRegistrationStatus.approved,
+            registrationComplete: true,
+            identityVerified: identity.status == ShelterIdentityStatus.approved,
+            identityStatus: identity.status,
+          ),
+        ),
       );
 
-      final shelterTile = find.byKey(const Key('homeShelterTile'));
-      final shelterAction = find.descendant(
-        of: shelterTile,
-        matching: find.text('Ver Más'),
-      );
-      await tester.ensureVisible(shelterAction);
-      await tester.tap(shelterAction);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.text('Tu refugio está activo'), findsNothing);
+      final label = find.text('Pendiente: verificar identidad');
+      expect(tester.widget<Text>(label).maxLines, 1);
+      final verify = find.widgetWithText(TextButton, 'Verificar identidad');
+      expect(verify, findsNothing);
+      await _openVerificationInfo(tester);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.textContaining('ayudar a que más mascotas'), findsOneWidget);
+      await tester.tap(verify);
       await tester.pumpAndSettle();
-      expect(find.text('Registra tu refugio'), findsOneWidget);
-      expect(find.bySemanticsLabel('Adopta'), findsNothing);
-
-      final steps = [
-        'Completa tu perfil',
-        'Completa los datos y fotos del refugio',
-        'Verifica tu identidad',
-        'Espera la aprobación',
-      ];
-      var previousTop = double.negativeInfinity;
-      for (final step in steps) {
-        final label = find.text(step);
-        expect(label, findsOneWidget);
-        final top = tester.getTopLeft(label).dy;
-        expect(top, greaterThan(previousTop));
-        previousTop = top;
-      }
-
-      await tapAction(tester, 'Comenzar');
-      expect(find.text('Completa tus datos'), findsOneWidget);
-      expect(find.text('Primer apellido'), findsOneWidget);
-      expect(find.textContaining('visite mi domicilio'), findsNothing);
-      expect(find.byType(EditableText), findsNWidgets(7));
-
-      await enterProfileFields(tester, requiredProfileFields);
-      await selectProfileBirthDate(tester);
-      await tapAction(tester, 'Guardar');
-      expect(find.text('Datos del refugio'), findsOneWidget);
-      for (final label in [
-        'Nombre del refugio',
-        'Número celular',
-        'Correo de contacto (opcional)',
-        'Dirección',
-        'Departamento',
-        'Ciudad',
-      ]) {
-        expect(find.text(label), findsOneWidget);
-      }
-      expect(find.textContaining('Código postal'), findsNothing);
-      expect(find.byType(EditableText), findsNWidgets(5));
-      expect(
-        tester.getTopLeft(find.byType(DropdownButton<BolivianDepartment>)).dy,
-        lessThan(tester.getTopLeft(profileField('Ciudad')).dy),
-      );
-      await enterProfileFields(tester, _requiredShelterFields);
-
-      await tapAction(tester, 'Continuar');
       expect(find.text('Sube tus documentos'), findsOneWidget);
-      expect(
-        tester
-            .widget<ShelterIdentityScreen>(find.byType(ShelterIdentityScreen))
-            .shelterId,
-        'shelter-id',
-      );
       expect(identity.starts, ['shelter-id']);
       expect(find.text('Subir archivo'), findsNWidgets(2));
-      expect(find.text('Foto con ID'), findsOneWidget);
-      expect(find.text('Identificación oficial'), findsOneWidget);
-      expect(find.text('Comprobante de domicilio'), findsNothing);
       final continueButton = find.widgetWithText(FilledButton, 'Continuar');
       expect(tester.widget<FilledButton>(continueButton).onPressed, isNull);
+
       await pickIdentityPhoto(
         tester,
         ShelterIdentityDocument.photoWithId,
@@ -292,15 +474,12 @@ void main() {
         (PetPhotoSource.camera, 1),
         (PetPhotoSource.gallery, 1),
       ]);
-      expect(identity.attachments, isEmpty);
 
       await tapAction(tester, 'Continuar');
       expect(identity.submissions, isEmpty);
-      expect(find.text('En espera de aprobación'), findsNothing);
       failOfficialId = false;
       await tapAction(tester, 'Reintentar');
       expect(identity.submissions, [('shelter-id', 'attempt-id')]);
-      expect(find.text('En espera de aprobación'), findsNothing);
       failSubmit = false;
       await tapAction(tester, 'Reintentar');
       expect(identity.attachments, [
@@ -308,29 +487,16 @@ void main() {
         (ShelterIdentityDocument.officialId, 'selected-photo'),
         (ShelterIdentityDocument.officialId, 'selected-photo'),
       ]);
+      await tapAction(tester, 'Volver a solicitudes');
+      expect(find.text('Solicitudes de adopción'), findsOneWidget);
+      expect(find.text('Identidad en revisión'), findsOneWidget);
+      expect(find.textContaining('Recibimos tus documentos'), findsNothing);
+      await _openVerificationInfo(tester);
       expect(
-        identity.submissions,
-        List.filled(2, ('shelter-id', 'attempt-id')),
-      );
-      expect(find.text('En espera de aprobación'), findsOneWidget);
-      expect(
-        find.textContaining('Ya recibimos tus documentos'),
+        find.text('Recibimos tus documentos. Tu identidad está en revisión.'),
         findsOneWidget,
       );
-      expect(
-        find.byType(ShelterIdentityScreen, skipOffstage: false),
-        findsNothing,
-      );
-      await tester.tap(find.byTooltip('Volver'));
-      await tester.pumpAndSettle();
-      expect(find.text('Completa tus datos'), findsOneWidget);
-      expect(find.text('Datos del refugio', skipOffstage: false), findsNothing);
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(find.text('Registra tu refugio'), findsOneWidget);
-      await tester.tap(find.byTooltip('Volver'));
-      await tester.pumpAndSettle();
-      expect(shelterTile, findsOneWidget);
+      expect(verify, findsNothing);
     },
   );
 
@@ -356,7 +522,7 @@ void main() {
     expect(identity.attachments, [
       (ShelterIdentityDocument.officialId, 'official-id'),
     ]);
-    expect(find.text('En espera de aprobación'), findsOneWidget);
+    expect(find.text('Tu refugio está activo'), findsOneWidget);
   });
 
   for (final status in [
@@ -375,7 +541,7 @@ void main() {
           ),
           shelterIdentityRepository: identity,
         );
-        expect(find.text('En espera de aprobación'), findsOneWidget);
+        expect(find.text('Tu refugio está activo'), findsOneWidget);
         expect(
           find.byType(ShelterIdentityScreen, skipOffstage: false),
           findsNothing,
@@ -386,7 +552,7 @@ void main() {
   }
 
   testWidgets(
-    'Direct verification without a pending shelter can return to registration',
+    'Direct verification without a pending shelter can leave the verification screen',
     (tester) async {
       final identity = FakeShelterIdentityRepository();
       await pumpSignedInApp(
@@ -469,6 +635,13 @@ void main() {
     await tester.tap(find.text('Potosí').last);
     await tester.pumpAndSettle();
 
+    await tapAction(tester, 'Continuar');
+    expect(backend.saves.single.phone, '+59171234567');
+    expect(backend.saves.single.contactEmail, isNull);
+    expect(backend.saves.single.postalCode, '101');
+    expect(backend.saves.single.department, BolivianDepartment.potosi);
+    expect(find.text('Fotos del refugio'), findsOneWidget);
+
     final pick = find.widgetWithText(OutlinedButton, 'Subir foto');
     await tester.ensureVisible(pick);
     await tester.tap(pick);
@@ -483,27 +656,22 @@ void main() {
     expect(backend.attachAttempts, isEmpty);
 
     await tapAction(tester, 'Continuar');
-    expect(backend.saves.single.phone, '+59171234567');
-    expect(backend.saves.single.contactEmail, isNull);
-    expect(backend.saves.single.postalCode, '101');
-    expect(backend.saves.single.department, BolivianDepartment.potosi);
     expect(backend.attachAttempts, ['first', 'second']);
     expect(find.text('Sube tus documentos'), findsNothing);
     expect(find.byTooltip('Quitar foto 5'), findsOneWidget);
-    expect(tester.widget<TextField>(cellphone).enabled, isFalse);
 
     failSecond = false;
     await tapAction(tester, 'Reintentar');
     expect(backend.saves, hasLength(1));
     expect(backend.attachAttempts, ['first', 'second', 'second']);
     expect(backend.photos, hasLength(5));
-    expect(backend.readinessScopes, everyElement('shelter-id'));
-    expect(find.text('Sube tus documentos'), findsOneWidget);
-    expect(find.text('Datos del refugio', skipOffstage: false), findsNothing);
-
-    await tester.tap(find.byTooltip('Volver'));
-    await tester.pumpAndSettle();
-    expect(find.text('Completa tus datos'), findsOneWidget);
+    expect(
+      backend.readinessScopes.whereType<String>(),
+      everyElement('shelter-id'),
+    );
+    expect(find.text('Registra tu refugio'), findsOneWidget);
+    await tapAction(tester, 'Continuar');
+    expect(find.text('Datos de contacto'), findsOneWidget);
   });
 
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {
@@ -514,12 +682,25 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
+      String? checkedShelter;
       final router = await pumpSignedInApp(
         tester,
         initialLocation:
-            '/inicio/refugio/completar-perfil/datos-del-refugio/'
-            'verificar-identidad/aprobacion',
+            '$_verificationLocation/aprobacion?shelterId=shelter-id',
         themeMode: mode,
+        readinessRepository: FakeShelterRegistrationReadinessRepository(
+          () async => checkedShelter != null
+              ? _pending
+              : _pending.copyWith(
+                  shelterId: null,
+                  shelterStatus: null,
+                  shelterDataCompleted: false,
+                  shelterPhotosCompleted: false,
+                  profileCompleted: false,
+                  registrationComplete: false,
+                ),
+          onLoad: (id) => checkedShelter = id,
+        ),
         shelterIdentityRepository: FakeShelterIdentityRepository(
           status: ShelterIdentityStatus.pending,
         ),
@@ -531,9 +712,9 @@ void main() {
       );
 
       for (final screen in <(String, String)>[
-        ('En espera de aprobación', 'Volver a inicio'),
-        ('Completa tus datos', 'Guardar'),
-        ('Registra tu refugio', 'Comenzar'),
+        ('Tu refugio está activo', 'Continuar'),
+        ('Datos de contacto', 'Guardar'),
+        ('Registra tu refugio', 'Ver estado'),
       ]) {
         final (title, action) = screen;
         expect(find.text(title), findsOneWidget);
@@ -542,28 +723,20 @@ void main() {
         await tester.pumpAndSettle();
         expect(button.hitTestable(), findsOneWidget);
         expect(tester.takeException(), isNull);
-        if (action != 'Comenzar') {
+        if (action != 'Ver estado') {
           await tester.tap(find.byTooltip('Volver'));
           await tester.pumpAndSettle();
         }
       }
 
-      await tapAction(tester, 'Comenzar');
-      await enterProfileFields(tester, requiredProfileFields);
-      await selectProfileBirthDate(tester);
-      await tapAction(tester, 'Guardar');
+      router.goNamed(AppRoutes.shelterDataName);
+      await tester.pumpAndSettle();
       expect(find.text('Datos del refugio'), findsOneWidget);
       final continueButton = find.widgetWithText(FilledButton, 'Continuar');
       await tester.ensureVisible(continueButton);
       await tester.pumpAndSettle();
       expect(continueButton.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await enterProfileFields(tester, _requiredShelterFields);
-      await tapAction(tester, 'Continuar');
-      expect(find.text('En espera de aprobación'), findsOneWidget);
-      await tapAction(tester, 'Volver a inicio');
-      expect(router.routeInformationProvider.value.uri.path, AppRoutes.home);
-      expect(find.byKey(const Key('homeShelterTile')), findsOneWidget);
     });
   }
 }
@@ -587,7 +760,7 @@ const _pending = ShelterRegistrationReadiness(
   shelterDataCompleted: true,
   shelterPhotosCompleted: true,
   identityVerified: true,
-  readyForReview: false,
+  registrationComplete: true,
 );
 
 SemanticsData _stepSemantics(WidgetTester tester, String label) => tester
@@ -619,5 +792,12 @@ Future<void> pickIdentityPhoto(
       PetPhotoSource.gallery => 'Elegir de la galería',
     }),
   );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openVerificationInfo(WidgetTester tester) async {
+  final info = find.byTooltip('Información sobre la verificación');
+  await tester.ensureVisible(info);
+  await tester.tap(info);
   await tester.pumpAndSettle();
 }

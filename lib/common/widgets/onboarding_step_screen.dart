@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../app_text_styles.dart';
-import '../../../common/app_dimens.dart';
-import '../../../common/widgets/app_wordmark.dart';
+import '../../app_text_styles.dart';
+import '../app_dimens.dart';
+import 'app_wordmark.dart';
 
-class ShelterOnboardingStep extends StatelessWidget {
-  const ShelterOnboardingStep({
+class OnboardingStepScreen extends StatelessWidget {
+  const OnboardingStepScreen({
     required this.title,
     required this.description,
     required this.children,
     this.canGoBack = true,
+    this.statusIcon,
     super.key,
   });
 
@@ -18,6 +19,7 @@ class ShelterOnboardingStep extends StatelessWidget {
   final String description;
   final List<Widget> children;
   final bool canGoBack;
+  final IconData? statusIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +63,11 @@ class ShelterOnboardingStep extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: AppDimens.space24,
                 children: [
+                  if (statusIcon case final icon?)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Icon(icon, size: 48, color: scheme.primary),
+                    ),
                   Semantics(
                     header: true,
                     child: Text(

@@ -2,7 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../domain/shelter_inventory.dart';
 import '../domain/shelter_inventory_repository.dart';
-import 'approved_shelter_lookup.dart';
+import 'managed_shelter_lookup.dart';
 import 'shelter_inventory_page.dart';
 import 'shelter_inventory_pet_row.dart';
 
@@ -17,7 +17,11 @@ final class SupabaseShelterInventoryRepository
 
   @override
   Future<ShelterInventory?> load(String representativeId) async {
-    final shelter = await findApprovedShelter(_client, representativeId);
+    final shelter = await findManagedShelter(
+      _client,
+      representativeId,
+      includeIdentity: true,
+    );
 
     if (shelter == null) return null;
     if (shelter case {'id': final String id, 'name': final String name}) {
@@ -50,7 +54,11 @@ final class SupabaseShelterInventoryRepository
         );
         pets.addAll(inventoryPage.pets.map((pet) => pet.toEntity()));
         if (!inventoryPage.hasMore) {
-          return ShelterInventory(shelterName: name, pets: pets);
+          return ShelterInventory(
+            shelterName: name,
+            identityVerified: shelter['identity_verified'] == true,
+            pets: pets,
+          );
         }
       }
       throw const FormatException('Shelter inventory exceeds pagination limit');

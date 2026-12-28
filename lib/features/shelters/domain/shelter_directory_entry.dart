@@ -10,6 +10,7 @@ abstract class ShelterDirectoryEntry with _$ShelterDirectoryEntry {
     required String id,
     required String name,
     required String city,
+    @Default(false) bool identityVerified,
     ShelterCover? cover,
   }) = _ShelterDirectoryEntry;
 }

@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../common/app_dimens.dart';
+import '../../../common/rejection_dialog.dart';
 import '../../../di/di.dart';
 import '../../auth/domain/account_access.dart';
 import '../../auth/presentation/cubit/session_cubit.dart';
@@ -107,11 +108,26 @@ class _IdentityReviewPageState extends State<_IdentityReviewPage> {
 
   void _onStateChanged(BuildContext context, AdminIdentityReviewState state) {
     if (state is! AdminIdentityReviewApproved) return;
+    _showResult('Identidad aprobada.');
+  }
+
+  void _showResult(String message) {
     final messenger = ScaffoldMessenger.of(context);
     context.pop();
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Identidad aprobada.')));
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _rejectIdentity(AdminIdentityReviewCubit cubit) async {
+    var rejected = false;
+    await showRejectionDialog(
+      context,
+      title: 'Rechazar identidad',
+      showIdentityRelated: false,
+      submit: (reason, _) async => rejected = await cubit.reject(reason),
+    );
+    if (mounted && rejected) _showResult('Identidad rechazada.');
   }
 
   Widget _review(
@@ -139,7 +155,7 @@ class _IdentityReviewPageState extends State<_IdentityReviewPage> {
           ),
         ],
         if (state.approval == AdminIdentityApproval.failed)
-          const Text('No pudimos aprobar la identidad. Inténtalo de nuevo.'),
+          const Text('No pudimos guardar la decisión. Inténtalo de nuevo.'),
         if (state.approval == AdminIdentityApproval.conflict)
           const Text(
             'La verificación cambió. Revisa las imágenes antes de continuar.',
@@ -149,6 +165,10 @@ class _IdentityReviewPageState extends State<_IdentityReviewPage> {
         FilledButton(
           onPressed: state.hasBothImages && !saving ? cubit.approve : null,
           child: const Text('Aprobar identidad'),
+        ),
+        OutlinedButton(
+          onPressed: saving ? null : () => _rejectIdentity(cubit),
+          child: const Text('Rechazar identidad'),
         ),
       ],
     );

@@ -14,7 +14,12 @@ void registerPersonalProfile(GetIt locator) {
   locator.registerLazySingleton(() => SavePersonalProfile(locator()));
   locator
       .registerFactoryParam<CompleteProfileCubit, CompleteProfileScope, void>(
-        (scope, _) =>
-            CompleteProfileCubit(locator(), locator(), locator(), scope),
+        (scope, _) => CompleteProfileCubit(
+          locator(),
+          locator(),
+          locator(),
+          locator(),
+          scope,
+        ),
       );
 }

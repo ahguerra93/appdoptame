@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../common/app_dimens.dart';
+import '../../../common/rejection_dialog.dart';
+import '../../../common/widgets/identity_review_tile.dart';
 import '../../../common/domain/adoption_status.dart';
+import '../../../config/routing/router.dart';
 import '../../../di/di.dart';
 import '../../auth/domain/account_access.dart';
 import '../../auth/presentation/cubit/session_cubit.dart';
@@ -48,6 +52,7 @@ class _AdoptionDetailContent extends StatefulWidget {
 
 class _AdoptionDetailContentState extends State<_AdoptionDetailContent> {
   var _branchVisible = false;
+  var _rejecting = false;
 
   @override
   void didChangeDependencies() {
@@ -74,12 +79,43 @@ class _AdoptionDetailContentState extends State<_AdoptionDetailContent> {
     context.read<ShelterAdoptionDetailCubit>().decide(decision);
   }
 
+  Future<void> _reject() async {
+    final cubit = context.read<ShelterAdoptionDetailCubit>();
+    _rejecting = true;
+    await showRejectionDialog(
+      context,
+      submit: (reason, identityRelated) async {
+        await cubit.decide(
+          ShelterAdoptionDecision.reject,
+          reason: reason,
+          identityRelated: identityRelated,
+        );
+        return cubit.state.saveStatus == ShelterAdoptionSaveStatus.saved;
+      },
+    );
+    _rejecting = false;
+    if (mounted && cubit.state.saveStatus == ShelterAdoptionSaveStatus.saved) {
+      _returnToList();
+    }
+  }
+
+  Future<void> _openIdentityReview() async {
+    final cubit = context.read<ShelterAdoptionDetailCubit>();
+    final path = GoRouterState.of(context).uri.path;
+    final refresh = await context.push<bool>(
+      '$path/${AppRoutes.shelterAdopterIdentity}',
+    );
+    if (mounted && refresh == true) await cubit.load();
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<ShelterAdoptionDetailCubit, ShelterAdoptionDetailState>(
       listenWhen: (_, state) =>
           state.saveStatus == ShelterAdoptionSaveStatus.saved,
-      listener: (_, _) => _returnToList(),
+      listener: (_, _) {
+        if (!_rejecting) _returnToList();
+      },
       builder: (context, state) {
         final saving = state.saveStatus == ShelterAdoptionSaveStatus.saving;
         final actionsDisabled =
@@ -112,7 +148,7 @@ class _AdoptionDetailContentState extends State<_AdoptionDetailContent> {
                       ),
                       ShelterAdoptionDetailStatus.unavailable => _buildMessage(
                         context,
-                        'No tienes un refugio aprobado.',
+                        'No tienes un refugio con el registro completo.',
                       ),
                       ShelterAdoptionDetailStatus.notFound => const Text(
                         'Esta solicitud ya no está disponible.',
@@ -153,6 +189,8 @@ class _AdoptionDetailContentState extends State<_AdoptionDetailContent> {
     final adoption = state.adoption!;
     final textTheme = Theme.of(context).textTheme;
     final deadline = adoption.reviewDueAt?.toLocal();
+    final awaitingVerification =
+        adoption.status == AdoptionStatus.awaitingVerification;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -179,16 +217,35 @@ class _AdoptionDetailContentState extends State<_AdoptionDetailContent> {
                   child: Text('Solicitante', style: textTheme.titleLarge),
                 ),
                 _ApplicantField(label: 'Nombre', value: adoption.applicantName),
-                _ApplicantField(
-                  label: 'Número celular',
-                  value: adoption.applicantPhone,
-                ),
-                _ApplicantField(label: 'Ciudad', value: adoption.applicantCity),
+                if (awaitingVerification)
+                  const Text(
+                    'El número celular y la ciudad estarán disponibles al '
+                    'aprobar la verificación de identidad.',
+                  )
+                else ...[
+                  _ApplicantField(
+                    label: 'Número celular',
+                    value: adoption.applicantPhone,
+                  ),
+                  _ApplicantField(
+                    label: 'Ciudad',
+                    value: adoption.applicantCity,
+                  ),
+                ],
               ],
             ),
           ),
         ),
         const SizedBox(height: AppDimens.space24),
+        if (awaitingVerification) ...[
+          IdentityReviewTile(
+            title: 'Verificación de identidad',
+            status: 'En espera de verificación',
+            icon: Icons.badge_outlined,
+            onReview: actionsDisabled ? null : _openIdentityReview,
+          ),
+          const SizedBox(height: AppDimens.space24),
+        ],
         if (state.saveStatus == ShelterAdoptionSaveStatus.saving)
           const LinearProgressIndicator(semanticsLabel: 'Guardando decisión'),
         if (state.saveStatus == ShelterAdoptionSaveStatus.failed)
@@ -206,9 +263,7 @@ class _AdoptionDetailContentState extends State<_AdoptionDetailContent> {
           ),
           const SizedBox(height: AppDimens.space8),
           OutlinedButton(
-            onPressed: actionsDisabled
-                ? null
-                : () => _decide(ShelterAdoptionDecision.reject),
+            onPressed: actionsDisabled ? null : _reject,
             child: const Text('Rechazar'),
           ),
         ],

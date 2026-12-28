@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../common/app_dimens.dart';
 import '../../../common/domain/adoption_status.dart';
+import '../../../common/widgets/signed_pet_photo.dart';
 import '../domain/adopter_adoption_request.dart';
 import 'cubit/adopter_adoptions_cubit.dart';
 import 'favorites_tab_feedback.dart';
@@ -10,11 +11,13 @@ import 'preview_card.dart';
 class AdopterAdoptionsContent extends StatelessWidget {
   const AdopterAdoptionsContent({
     required this.state,
+    required this.accountId,
     required this.onRetry,
     required this.onLoadMore,
     super.key,
   });
 
+  final String accountId;
   final AdopterAdoptionsState state;
   final VoidCallback onRetry;
   final VoidCallback onLoadMore;
@@ -40,7 +43,11 @@ class AdopterAdoptionsContent extends StatelessWidget {
           semanticsLabel: 'Actualizando solicitudes de adopción',
         ),
       for (final request in state.entries)
-        _AdoptionRequestCard(key: ValueKey(request.id), request: request),
+        _AdoptionRequestCard(
+          key: ValueKey(request.id),
+          request: request,
+          accountId: accountId,
+        ),
       if (state.entries.isEmpty &&
           state.status == AdopterAdoptionLoadStatus.idle)
         const FavoritesTabMessage('No tienes adopciones en proceso.'),
@@ -71,9 +78,14 @@ class AdopterAdoptionsContent extends StatelessWidget {
 }
 
 class _AdoptionRequestCard extends StatelessWidget {
-  const _AdoptionRequestCard({required this.request, super.key});
+  const _AdoptionRequestCard({
+    required this.request,
+    required this.accountId,
+    super.key,
+  });
 
   final AdopterAdoptionRequest request;
+  final String accountId;
 
   String get _statusLabel => switch (request.status) {
     AdoptionStatus.awaitingVerification =>
@@ -102,7 +114,17 @@ class _AdoptionRequestCard extends StatelessWidget {
       child: ListTile(
         contentPadding: const EdgeInsets.all(AppDimens.space16),
         titleAlignment: ListTileTitleAlignment.top,
-        leading: const CircleAvatar(child: Icon(Icons.pets_rounded)),
+        leading: ClipOval(
+          child: SizedBox.square(
+            dimension: 48,
+            child: SignedPetPhoto(
+              accountId: accountId,
+              url: request.coverPhotoUrl,
+              expiresAt: request.coverPhotoExpiresAt,
+              semanticLabel: petName,
+            ),
+          ),
+        ),
         titleTextStyle: theme.textTheme.headlineMedium,
         subtitleTextStyle: theme.textTheme.bodyLarge,
         title: Text(

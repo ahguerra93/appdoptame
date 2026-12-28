@@ -29,6 +29,7 @@ final class ShelterDataState {
     this.photos = const [],
     this.selected = const [],
     this.photosCompleted,
+    this.registrationComplete = false,
   });
 
   final ShelterDataStatus status;
@@ -36,6 +37,7 @@ final class ShelterDataState {
   final List<ShelterRegistrationPhoto> photos;
   final List<PetPhoto> selected;
   final bool? photosCompleted;
+  final bool registrationComplete;
 
   bool get busy => switch (status) {
     ShelterDataStatus.savingDetails ||
@@ -74,6 +76,7 @@ final class ShelterDataCubit extends Cubit<ShelterDataState> {
     this._save,
     this._photos,
     this._readiness,
+    this._shelterId,
   ) : super(const ShelterDataState(ShelterDataStatus.loading));
 
   final String accountId;
@@ -81,6 +84,7 @@ final class ShelterDataCubit extends Cubit<ShelterDataState> {
   final SaveShelterRegistration _save;
   final ManageShelterRegistrationPhotos _photos;
   final LoadShelterRegistrationReadiness _readiness;
+  final String? _shelterId;
 
   ShelterRegistration? _registration;
   ShelterRegistrationDetails? _detailsToSave;
@@ -90,7 +94,9 @@ final class ShelterDataCubit extends Cubit<ShelterDataState> {
   String? _removalKey;
   bool _loading = false;
   bool _submitting = false;
+  bool _photosOnly = false;
   bool? _photosCompleted;
+  bool _registrationComplete = false;
 
   void _emitStatus(ShelterDataStatus status) {
     if (isClosed) return;
@@ -101,6 +107,7 @@ final class ShelterDataCubit extends Cubit<ShelterDataState> {
         photos: List.unmodifiable(_savedPhotos),
         selected: List.unmodifiable(_selected),
         photosCompleted: _photosCompleted,
+        registrationComplete: _registrationComplete,
       ),
     );
   }
@@ -110,7 +117,7 @@ final class ShelterDataCubit extends Cubit<ShelterDataState> {
     _loading = true;
     _emitStatus(ShelterDataStatus.loading);
     try {
-      final loaded = await _load(accountId);
+      final loaded = await _load(accountId, shelterId: _shelterId);
       if (isClosed) return;
       _registration = loaded.registration;
       _savedPhotos = loaded.photos;
@@ -130,16 +137,28 @@ final class ShelterDataCubit extends Cubit<ShelterDataState> {
   }
 
   Future<void> submit(ShelterRegistrationDetails details) async {
+    if (isClosed || state.busy || state.retrying || _submitting) {
+      return;
+    }
+    _photosOnly = false;
+    _detailsToSave = details.copyWith(
+      postalCode: _registration?.details.postalCode,
+    );
+    _submitting = true;
+    await _resumeSubmission();
+  }
+
+  Future<void> submitPhotos() async {
     if (isClosed ||
         state.busy ||
         state.retrying ||
         _submitting ||
-        _registration?.status == ShelterRegistrationStatus.approved) {
+        (_registration == null ||
+            _registration?.status == ShelterRegistrationStatus.rejected) ||
+        (_selected.isEmpty && _photosCompleted != true)) {
       return;
     }
-    _detailsToSave = details.copyWith(
-      postalCode: _registration?.details.postalCode,
-    );
+    _photosOnly = true;
     _submitting = true;
     await _resumeSubmission();
   }
@@ -168,7 +187,8 @@ final class ShelterDataCubit extends Cubit<ShelterDataState> {
     if (isClosed ||
         state.busy ||
         _removalKey != null ||
-        _registration?.status != ShelterRegistrationStatus.pending) {
+        (_registration == null ||
+            _registration?.status == ShelterRegistrationStatus.rejected)) {
       return;
     }
     await _remove(photo.objectKey);
@@ -204,12 +224,9 @@ final class ShelterDataCubit extends Cubit<ShelterDataState> {
         _emitStatus(ShelterDataStatus.savingDetails);
         final saved = await _save(accountId, _registration, details);
         if (isClosed) return;
-        if (saved.status != ShelterRegistrationStatus.pending) {
+        if (saved.status == ShelterRegistrationStatus.rejected) {
           _savedPhotos = await _photos.list(accountId, saved.id);
           if (isClosed) return;
-          if (saved.status == ShelterRegistrationStatus.approved) {
-            _selected.clear();
-          }
           _registration = saved;
           _submitting = false;
           _detailsToSave = null;
@@ -220,6 +237,12 @@ final class ShelterDataCubit extends Cubit<ShelterDataState> {
         _detailsToSave = null;
       }
 
+      if (_detailsToSave == null && _selected.isEmpty && !_photosOnly) {
+        await _refreshReadiness();
+        _submitting = false;
+        _emitStatus(ShelterDataStatus.saved);
+        return;
+      }
       _emitStatus(ShelterDataStatus.savingPhotos);
       while (_selected.isNotEmpty && !isClosed) {
         final photo = _selected.first;
@@ -237,7 +260,11 @@ final class ShelterDataCubit extends Cubit<ShelterDataState> {
       if (isClosed) return;
       await _refreshReadiness();
       _submitting = false;
-      _emitStatus(ShelterDataStatus.saved);
+      _emitStatus(
+        _photosCompleted == true
+            ? ShelterDataStatus.saved
+            : ShelterDataStatus.editing,
+      );
     } on ShelterPhotoLimitReached {
       if (isClosed) return;
       try {
@@ -266,5 +293,6 @@ final class ShelterDataCubit extends Cubit<ShelterDataState> {
       throw const FormatException('Shelter readiness scope changed');
     }
     _photosCompleted = readiness.shelterPhotosCompleted;
+    _registrationComplete = readiness.registrationComplete;
   }
 }

@@ -55,12 +55,15 @@ export function createHandler({ url, key, fetcher = fetch, now = Date.now }) {
         source = 'rpc/list_approved_shelters';
         query.set('order', 'name.asc,id.asc');
       } else {
-        const fields = 'id,name,city,status,created_at,reviewed_at';
+        const fields = 'id,name,city,status,created_at,reviewed_at,identity_verified,shelter_identity_review_status';
         query.set('select', shelterId ? `${fields},representative_id,contact_email,phone,address,department,postal_code,rejection_reason` : fields);
         query.set('order', scope === 'past' ? 'reviewed_at.desc.nullslast,id.desc' : 'created_at.desc,id.desc');
         if (scope === 'own') query.set('representative_id', `eq.${user.id}`);
-        if (scope === 'current') query.set('status', 'eq.pending');
-        if (scope === 'past') query.set('status', 'in.(approved,rejected)');
+        if (scope === 'current') {
+          query.set('status', 'in.(pending,approved)');
+          query.set('shelter_identity_review_status', 'eq.pending');
+        }
+        if (scope === 'past') query.set('shelter_identity_review_status', 'in.(approved,rejected)');
       }
       if (shelterId) query.set('id', `eq.${shelterId}`);
       const rows = await fetcher(`${base}/rest/v1/${source}?${query}`, { headers });

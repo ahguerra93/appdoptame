@@ -6,6 +6,8 @@ import 'package:appdoptame/features/pets/domain/bolivian_department.dart';
 import 'package:appdoptame/features/pets/domain/personal_profile.dart';
 import 'package:appdoptame/features/pets/domain/personal_profile_use_cases.dart';
 import 'package:appdoptame/features/pets/presentation/id_verification_screen.dart';
+import 'package:appdoptame/features/shelters/domain/shelter_registration.dart';
+import 'package:appdoptame/features/shelters/domain/shelter_registration_readiness.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +17,7 @@ import 'support/fake_adopter_adoptions.dart';
 import 'support/fake_auth.dart';
 import 'support/fake_personal_profile.dart';
 import 'support/fake_pet_catalog.dart';
+import 'support/fake_shelter_registration.dart';
 
 final _adoptionProfile =
     '${AppRoutes.pets}/${catalogBimba.id}/${AppRoutes.adoption}/'
@@ -107,87 +110,86 @@ void main() {
     },
   );
 
-  testWidgets(
-    'prefills, retries load and save, and continues to shelter details',
-    (tester) async {
-      var loads = 0;
-      final saves = <PersonalProfile>[];
-      final pending = Completer<PersonalProfile?>();
-      await pumpSignedInApp(
-        tester,
-        initialLocation: _shelterProfile,
-        personalProfileRepository: FakePersonalProfileRepository(
-          onLoad: (_) async {
-            if (++loads == 1) throw PersonalProfileFailure.unavailable;
-            return completedPersonalProfile;
-          },
-          onSave: (_, profile) async {
-            saves.add(profile);
-            return saves.length == 1 ? pending.future : profile;
-          },
-        ),
-        adopterAdoptionRepository: FakeAdopterAdoptionRepository(
-          onSubmit: (_, _, _) => throw StateError('Shelter must not apply'),
-        ),
-      );
+  testWidgets('loads and retries saving shelter contact details', (
+    tester,
+  ) async {
+    var loads = 0;
+    final saves = <PersonalProfile>[];
+    final pending = Completer<PersonalProfile?>();
+    await pumpSignedInApp(
+      tester,
+      initialLocation: _shelterProfile,
+      personalProfileRepository: FakePersonalProfileRepository(
+        onLoad: (_) async {
+          if (++loads == 1) throw PersonalProfileFailure.unavailable;
+          return completedPersonalProfile;
+        },
+        onSave: (_, profile) async {
+          saves.add(profile);
+          return saves.length == 1 ? pending.future : profile;
+        },
+      ),
+      adopterAdoptionRepository: FakeAdopterAdoptionRepository(
+        onSubmit: (_, _, _) => throw StateError('Shelter must not apply'),
+      ),
+    );
 
-      expect(find.text('No pudimos cargar tus datos.'), findsOneWidget);
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Reintentar'));
-      await tester.pumpAndSettle();
-      expect(_fieldValue(tester, 'Segundo apellido'), 'López');
-      expect(_fieldValue(tester, 'Fecha de nacimiento'), '29/02/1996');
-      expect(_departmentValue(tester), BolivianDepartment.laPaz);
-      expect(find.text('Código postal'), findsNothing);
-      final birthDate = profileField('Fecha de nacimiento');
-      await tester.ensureVisible(birthDate);
-      expect(tester.widget<TextField>(birthDate).readOnly, isTrue);
-      await tester.tap(birthDate);
-      await tester.pumpAndSettle();
-      final picker = tester.widget<DatePickerDialog>(
-        find.byType(DatePickerDialog),
-      );
-      expect(picker.initialDate, DateTime(1996, 2, 29));
-      expect(picker.initialCalendarMode, DatePickerMode.year);
-      expect(picker.lastDate, DateUtils.dateOnly(DateTime.now()));
-      final pickerContext = tester.element(find.byType(CalendarDatePicker));
-      expect(Localizations.localeOf(pickerContext), const Locale('es', 'BO'));
-      await tester.tap(
-        find.text(MaterialLocalizations.of(pickerContext).cancelButtonLabel),
-      );
-      await tester.pumpAndSettle();
-      expect(_fieldValue(tester, 'Fecha de nacimiento'), '29/02/1996');
-      expect(find.byType(CheckboxListTile), findsNothing);
-      await enterProfileFields(tester, {'Nombre': ' Lucía ', 'Ciudad': '  '});
-      await _selectDepartment(tester, 'Sin departamento');
+    expect(find.text('No pudimos cargar tus datos.'), findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Reintentar'));
+    await tester.pumpAndSettle();
+    expect(_fieldValue(tester, 'Segundo apellido'), 'López');
+    expect(_fieldValue(tester, 'Fecha de nacimiento'), '29/02/1996');
+    expect(profileField('Dirección'), findsNothing);
+    expect(profileField('Ciudad'), findsNothing);
+    expect(_departmentDropdown, findsNothing);
+    expect(find.text('Código postal'), findsNothing);
+    final birthDate = profileField('Fecha de nacimiento');
+    await tester.ensureVisible(birthDate);
+    expect(tester.widget<TextField>(birthDate).readOnly, isTrue);
+    await tester.tap(birthDate);
+    await tester.pumpAndSettle();
+    final picker = tester.widget<DatePickerDialog>(
+      find.byType(DatePickerDialog),
+    );
+    expect(picker.initialDate, DateTime(1996, 2, 29));
+    expect(picker.initialCalendarMode, DatePickerMode.year);
+    expect(picker.lastDate, DateUtils.dateOnly(DateTime.now()));
+    final pickerContext = tester.element(find.byType(CalendarDatePicker));
+    expect(Localizations.localeOf(pickerContext), const Locale('es', 'BO'));
+    await tester.tap(
+      find.text(MaterialLocalizations.of(pickerContext).cancelButtonLabel),
+    );
+    await tester.pumpAndSettle();
+    expect(_fieldValue(tester, 'Fecha de nacimiento'), '29/02/1996');
+    expect(find.byType(CheckboxListTile), findsNothing);
+    await enterProfileFields(tester, {'Nombre': ' Lucía '});
 
-      final save = find.widgetWithText(FilledButton, 'Guardar');
-      await tester.ensureVisible(save);
-      await tester.tap(save);
-      await tester.tap(save);
-      await tester.pumpAndSettle();
-      final saving = find.widgetWithText(FilledButton, 'Guardando…');
-      expect(tester.widget<FilledButton>(saving).onPressed, isNull);
-      expect(saves, hasLength(1));
-      expect(find.text('Datos del refugio'), findsNothing);
+    final save = find.widgetWithText(FilledButton, 'Guardar');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    final saving = find.widgetWithText(FilledButton, 'Guardando…');
+    expect(tester.widget<FilledButton>(saving).onPressed, isNull);
+    expect(saves, hasLength(1));
+    expect(find.text('Datos del refugio'), findsNothing);
 
-      pending.complete(null);
-      await tester.pumpAndSettle();
-      expect(
-        find.text('No pudimos guardar tus datos. Inténtalo de nuevo.'),
-        findsOneWidget,
-      );
-      expect(_fieldValue(tester, 'Nombre'), ' Lucía ');
-      expect(_departmentValue(tester), isNull);
-      await _tap(tester, 'Reintentar');
+    pending.complete(null);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('No pudimos guardar tus datos. Inténtalo de nuevo.'),
+      findsOneWidget,
+    );
+    expect(_fieldValue(tester, 'Nombre'), ' Lucía ');
+    await _tap(tester, 'Reintentar');
 
-      expect(saves, hasLength(2));
-      expect(saves.first, saves.last);
-      expect(saves.last.firstName, 'Lucía');
-      expect(saves.last.city, isNull);
-      expect(saves.last.department, isNull);
-      expect(find.text('Datos del refugio'), findsOneWidget);
-    },
-  );
+    expect(saves, hasLength(2));
+    expect(saves.first, saves.last);
+    expect(saves.last.firstName, 'Lucía');
+    expect(saves.last.city, isNull);
+    expect(saves.last.department, isNull);
+    expect(find.text('Datos del refugio'), findsOneWidget);
+  });
 
   testWidgets('retry after adoption failure preserves the draft and resumes', (
     tester,
@@ -234,7 +236,7 @@ void main() {
     final saves = <PersonalProfile>[];
     await pumpSignedInApp(
       tester,
-      initialLocation: _shelterProfile,
+      initialLocation: _adoptionProfile,
       personalProfileRepository: FakePersonalProfileRepository(
         onLoad: (_) async =>
             completedPersonalProfile.copyWith(department: null),
@@ -271,9 +273,22 @@ void main() {
   ) async {
     const foreignPhone = '+14155552671';
     final saves = <PersonalProfile>[];
+    final registration = FakeShelterRegistrationRepository(
+      registration: const ShelterRegistration(
+        id: 'shelter-id',
+        status: ShelterRegistrationStatus.pending,
+        details: ShelterRegistrationDetails(
+          name: 'Refugio Patitas',
+          phone: '+59161234567',
+          address: 'Av. Central 12',
+          city: 'La Paz',
+        ),
+      ),
+    );
     await pumpSignedInApp(
       tester,
-      initialLocation: _shelterProfile,
+      initialLocation: '$_shelterProfile?shelterId=shelter-id',
+      shelterRegistrationRepository: registration,
       personalProfileRepository: FakePersonalProfileRepository(
         onLoad: (_) async =>
             completedPersonalProfile.copyWith(phone: foreignPhone),
@@ -285,6 +300,7 @@ void main() {
     );
     await enterProfileFields(tester, {'Nombre': 'Lucía'});
     expect(_fieldValue(tester, 'Número celular'), foreignPhone);
+    expect(registration.phoneLoads, isEmpty);
     await _tap(tester, 'Guardar');
     expect(saves.single.phone, foreignPhone);
 
@@ -380,10 +396,6 @@ Future<void> _tap(WidgetTester tester, String label) async {
 
 Finder get _departmentDropdown =>
     find.byType(DropdownButton<BolivianDepartment>);
-
-BolivianDepartment? _departmentValue(WidgetTester tester) => tester
-    .widget<DropdownButton<BolivianDepartment>>(_departmentDropdown)
-    .value;
 
 Future<void> _selectDepartment(WidgetTester tester, String label) async {
   await tester.ensureVisible(_departmentDropdown);

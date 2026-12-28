@@ -18,11 +18,21 @@ class FakeShelterRegistrationRepository
   final saves = <ShelterRegistrationDetails>[];
   final attachAttempts = <String>[];
   final readinessScopes = <String?>[];
+  final phoneLoads = <(String, String)>[];
   Future<void> Function(PetPhoto)? beforeAttach;
 
   @override
-  Future<ShelterRegistration?> loadRegistration(String accountId) async =>
-      registration;
+  Future<ShelterRegistration?> loadRegistration(
+    String accountId, {
+    String? shelterId,
+  }) async => registration;
+
+  @override
+  Future<String?> loadPhone(String accountId, String shelterId) async {
+    phoneLoads.add((accountId, shelterId));
+    final current = registration;
+    return current?.id == shelterId ? current?.details.phone : null;
+  }
 
   @override
   Future<ShelterRegistration> save(
@@ -87,7 +97,10 @@ class FakeShelterRegistrationRepository
   }
 
   @override
-  Future<ShelterRegistrationReadiness> load({String? shelterId}) async {
+  Future<ShelterRegistrationReadiness> load({
+    String? shelterId,
+    bool managedOnly = false,
+  }) async {
     readinessScopes.add(shelterId);
     return ShelterRegistrationReadiness(
       shelterId: registration?.id,
@@ -96,7 +109,7 @@ class FakeShelterRegistrationRepository
       shelterDataCompleted: registration != null,
       shelterPhotosCompleted: photos.isNotEmpty,
       identityVerified: false,
-      readyForReview: false,
+      registrationComplete: false,
     );
   }
 }

@@ -43,11 +43,16 @@ final class AdminIdentityReviewApproved extends AdminIdentityReviewState {
 }
 
 final class AdminIdentityReviewCubit extends Cubit<AdminIdentityReviewState> {
-  AdminIdentityReviewCubit(this._load, this._approve, this._shelterId)
-    : super(const AdminIdentityReviewLoading());
+  AdminIdentityReviewCubit(
+    this._load,
+    this._approve,
+    this._reject,
+    this._shelterId,
+  ) : super(const AdminIdentityReviewLoading());
 
   final LoadAdminIdentityReview _load;
   final ApproveAdminIdentity _approve;
+  final RejectAdminIdentity _reject;
   final String _shelterId;
   int _readId = 0;
 
@@ -121,12 +126,27 @@ final class AdminIdentityReviewCubit extends Cubit<AdminIdentityReviewState> {
   }
 
   Future<void> approve() async {
+    if (await _decide(_approve.call) && !isClosed) {
+      emit(const AdminIdentityReviewApproved());
+    }
+  }
+
+  Future<bool> reject(String reason) {
+    final explanation = reason.trim();
+    if (explanation.isEmpty) return Future.value(false);
+    return _decide((id) => _reject(id, explanation), requireBothImages: false);
+  }
+
+  Future<bool> _decide(
+    Future<void> Function(String id) save, {
+    bool requireBothImages = true,
+  }) async {
     final current = state;
     if (isClosed ||
         current is! AdminIdentityReviewLoaded ||
-        !current.hasBothImages ||
+        (requireBothImages && !current.hasBothImages) ||
         current.approval == AdminIdentityApproval.saving) {
-      return;
+      return false;
     }
     emit(
       AdminIdentityReviewLoaded(
@@ -135,8 +155,8 @@ final class AdminIdentityReviewCubit extends Cubit<AdminIdentityReviewState> {
       ),
     );
     try {
-      await _approve(current.review.verification.id);
-      if (!isClosed) emit(const AdminIdentityReviewApproved());
+      await save(current.review.verification.id);
+      return !isClosed;
     } on AdminShelterReviewConflict {
       await _read(approval: AdminIdentityApproval.conflict);
     } on Exception {
@@ -149,5 +169,6 @@ final class AdminIdentityReviewCubit extends Cubit<AdminIdentityReviewState> {
         );
       }
     }
+    return false;
   }
 }

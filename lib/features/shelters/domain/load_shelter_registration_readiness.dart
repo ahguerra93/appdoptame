@@ -6,6 +6,8 @@ final class LoadShelterRegistrationReadiness {
 
   final ShelterRegistrationReadinessRepository _repository;
 
-  Future<ShelterRegistrationReadiness> call({String? shelterId}) =>
-      _repository.load(shelterId: shelterId);
+  Future<ShelterRegistrationReadiness> call({
+    String? shelterId,
+    bool managedOnly = false,
+  }) => _repository.load(shelterId: shelterId, managedOnly: managedOnly);
 }

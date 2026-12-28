@@ -278,6 +278,7 @@ class _FavoritePetsState extends State<_FavoritePets> {
   Widget _buildAdoptions(BuildContext context, AdopterAdoptionsState state) {
     final cubit = context.read<AdopterAdoptionsCubit>();
     return AdopterAdoptionsContent(
+      accountId: widget.accountId,
       state: state,
       onRetry: cubit.refresh,
       onLoadMore: cubit.loadNextPage,

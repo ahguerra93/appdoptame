@@ -47,7 +47,7 @@ final class ShelterAdoptionDetailCubit
     if (state.saveStatus != ShelterAdoptionSaveStatus.saving) await _load();
   }
 
-  Future<void> _load({bool afterConflict = false}) async {
+  Future<void> _load({bool afterConflict = false, bool afterFailure = false}) async {
     if (isClosed) return;
     final readId = ++_readId;
     emit(const ShelterAdoptionDetailState());
@@ -60,7 +60,7 @@ final class ShelterAdoptionDetailCubit
           adoption: adoption,
           saveStatus: afterConflict
               ? ShelterAdoptionSaveStatus.conflicted
-              : ShelterAdoptionSaveStatus.idle,
+              : afterFailure ? ShelterAdoptionSaveStatus.failed : ShelterAdoptionSaveStatus.idle,
         ),
         ShelterAdoptionNotFound() => const ShelterAdoptionDetailState(
           status: ShelterAdoptionDetailStatus.notFound,
@@ -79,7 +79,14 @@ final class ShelterAdoptionDetailCubit
     }
   }
 
-  Future<void> decide(ShelterAdoptionDecision decision) async {
+  Future<void> decide(
+    ShelterAdoptionDecision decision, {
+    String? reason,
+    bool identityRelated = false,
+  }) async {
+    if (decision == ShelterAdoptionDecision.reject &&
+        (reason == null || reason.trim().isEmpty))
+      return;
     final adoption = state.adoption;
     if (isClosed ||
         adoption == null ||
@@ -101,7 +108,12 @@ final class ShelterAdoptionDetailCubit
       ),
     );
     try {
-      await _decide(_requestId, decision);
+      await _decide(
+        _requestId,
+        decision,
+        reason: reason?.trim(),
+        identityRelated: identityRelated,
+      );
       if (isClosed) return;
       emit(
         ShelterAdoptionDetailState(
@@ -113,15 +125,7 @@ final class ShelterAdoptionDetailCubit
     } on ShelterAdoptionConflict {
       await _load(afterConflict: true);
     } on Exception {
-      if (!isClosed) {
-        emit(
-          ShelterAdoptionDetailState(
-            status: ShelterAdoptionDetailStatus.loaded,
-            adoption: adoption,
-            saveStatus: ShelterAdoptionSaveStatus.failed,
-          ),
-        );
-      }
+      await _load(afterFailure: true);
     }
   }
 }

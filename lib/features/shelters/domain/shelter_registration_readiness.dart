@@ -1,5 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'shelter_identity_verification.dart';
+
 part 'shelter_registration_readiness.freezed.dart';
 
 enum ShelterRegistrationStatus { pending, approved, rejected }
@@ -14,7 +16,7 @@ abstract class ShelterRegistrationReadiness
     required bool shelterDataCompleted,
     required bool shelterPhotosCompleted,
     required bool identityVerified,
-    @Default(false) bool identityUnderReview,
-    required bool readyForReview,
+    ShelterIdentityStatus? identityStatus,
+    required bool registrationComplete,
   }) = _ShelterRegistrationReadiness;
 }

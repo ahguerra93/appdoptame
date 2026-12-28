@@ -76,13 +76,13 @@ export function createHandler({ url, key, fetcher = fetch, now = Date.now }) {
       const { scope, shelter, page, pageSize, filters } = input;
       const table = scope === 'catalog' ? 'available_pets' : 'pets';
       if (scope === 'shelter') {
-        const check = new URLSearchParams({ select: 'id', id: `eq.${shelter}`, representative_id: `eq.${user.id}`, status: 'eq.approved', limit: '1' });
+        const check = new URLSearchParams({ select: 'id', id: `eq.${shelter}`, representative_id: `eq.${user.id}`, can_operate: 'is.true', limit: '1' });
         const res = await fetcher(`${base}/rest/v1/shelters?${check}`, { headers });
         if (!res.ok) return reply(502, { error: 'catalog_unavailable' });
         if (!(await res.json()).length) return reply(403, { error: 'shelter_access_denied' });
-        // Reapply ownership/approval in the inventory query itself.
+        // Reapply ownership and eligibility in the inventory query itself.
         filters.set('shelters.representative_id', `eq.${user.id}`);
-        filters.set('shelters.status', 'eq.approved');
+        filters.set('shelters.can_operate', 'is.true');
       }
       filters.set('select', '*,pet_photos(id,provider,bucket,object_key,sort_order)' + (scope === 'shelter' ? ',shelters!inner(id)' : ''));
       filters.set('pet_photos.order', 'sort_order.asc,id.asc');

@@ -624,7 +624,7 @@ $ShelterPetCoverPhotoCopyWith<$Res>? get coverPhoto {
 /// @nodoc
 mixin _$ShelterInventory {
 
- String get shelterName; List<ShelterInventoryPet> get pets;
+ String get shelterName; bool get identityVerified; List<ShelterInventoryPet> get pets;
 /// Create a copy of ShelterInventory
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -636,20 +636,20 @@ $ShelterInventoryCopyWith<ShelterInventory> get copyWith => _$ShelterInventoryCo
 @override
 bool operator ==(Object other) {
   final _this = this as ShelterInventory;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ShelterInventory&&(identical(other.shelterName, _this.shelterName) || other.shelterName == _this.shelterName)&&const DeepCollectionEquality().equals(other.pets, _this.pets));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ShelterInventory&&(identical(other.shelterName, _this.shelterName) || other.shelterName == _this.shelterName)&&(identical(other.identityVerified, _this.identityVerified) || other.identityVerified == _this.identityVerified)&&const DeepCollectionEquality().equals(other.pets, _this.pets));
 }
 
 
 @override
 int get hashCode {
   final _this = this as ShelterInventory;
-  return Object.hash(runtimeType,_this.shelterName,const DeepCollectionEquality().hash(_this.pets));
+  return Object.hash(runtimeType,_this.shelterName,_this.identityVerified,const DeepCollectionEquality().hash(_this.pets));
 }
 
 @override
 String toString() {
   final _this = this as ShelterInventory;
-  return 'ShelterInventory(shelterName: ${_this.shelterName}, pets: ${_this.pets})';
+  return 'ShelterInventory(shelterName: ${_this.shelterName}, identityVerified: ${_this.identityVerified}, pets: ${_this.pets})';
 }
 
 
@@ -660,7 +660,7 @@ abstract mixin class $ShelterInventoryCopyWith<$Res>  {
   factory $ShelterInventoryCopyWith(ShelterInventory value, $Res Function(ShelterInventory) _then) = _$ShelterInventoryCopyWithImpl;
 @useResult
 $Res call({
- String shelterName, List<ShelterInventoryPet> pets
+ String shelterName, bool identityVerified, List<ShelterInventoryPet> pets
 });
 
 
@@ -677,10 +677,11 @@ class _$ShelterInventoryCopyWithImpl<$Res>
 
 /// Create a copy of ShelterInventory
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? shelterName = null,Object? pets = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? shelterName = null,Object? identityVerified = null,Object? pets = null,}) {
   return _then(ShelterInventory(
 shelterName: null == shelterName ? _self.shelterName : shelterName // ignore: cast_nullable_to_non_nullable
-as String,pets: null == pets ? _self.pets : pets // ignore: cast_nullable_to_non_nullable
+as String,identityVerified: null == identityVerified ? _self.identityVerified : identityVerified // ignore: cast_nullable_to_non_nullable
+as bool,pets: null == pets ? _self.pets : pets // ignore: cast_nullable_to_non_nullable
 as List<ShelterInventoryPet>,
   ));
 }
@@ -766,10 +767,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String shelterName,  List<ShelterInventoryPet> pets)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String shelterName,  bool identityVerified,  List<ShelterInventoryPet> pets)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ShelterInventory() when $default != null:
-return $default(_that.shelterName,_that.pets);case _:
+return $default(_that.shelterName,_that.identityVerified,_that.pets);case _:
   return orElse();
 
 }
@@ -787,10 +788,10 @@ return $default(_that.shelterName,_that.pets);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String shelterName,  List<ShelterInventoryPet> pets)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String shelterName,  bool identityVerified,  List<ShelterInventoryPet> pets)  $default,) {final _that = this;
 switch (_that) {
 case _ShelterInventory():
-return $default(_that.shelterName,_that.pets);case _:
+return $default(_that.shelterName,_that.identityVerified,_that.pets);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -807,10 +808,10 @@ return $default(_that.shelterName,_that.pets);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String shelterName,  List<ShelterInventoryPet> pets)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String shelterName,  bool identityVerified,  List<ShelterInventoryPet> pets)?  $default,) {final _that = this;
 switch (_that) {
 case _ShelterInventory() when $default != null:
-return $default(_that.shelterName,_that.pets);case _:
+return $default(_that.shelterName,_that.identityVerified,_that.pets);case _:
   return null;
 
 }
@@ -822,10 +823,11 @@ return $default(_that.shelterName,_that.pets);case _:
 
 
 class _ShelterInventory implements ShelterInventory {
-  const _ShelterInventory({required this.shelterName, required  List<ShelterInventoryPet> pets}): _pets = pets;
+  const _ShelterInventory({required this.shelterName, this.identityVerified = false, required  List<ShelterInventoryPet> pets}): _pets = pets;
   
 
 @override final  String shelterName;
+@override@JsonKey() final  bool identityVerified;
  final  List<ShelterInventoryPet> _pets;
 @override List<ShelterInventoryPet> get pets {
   if (_pets is EqualUnmodifiableListView) return _pets;
@@ -844,18 +846,18 @@ _$ShelterInventoryCopyWith<_ShelterInventory> get copyWith => __$ShelterInventor
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ShelterInventory&&(identical(other.shelterName, shelterName) || other.shelterName == shelterName)&&const DeepCollectionEquality().equals(other.pets, _pets));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ShelterInventory&&(identical(other.shelterName, shelterName) || other.shelterName == shelterName)&&(identical(other.identityVerified, identityVerified) || other.identityVerified == identityVerified)&&const DeepCollectionEquality().equals(other.pets, _pets));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,shelterName,const DeepCollectionEquality().hash(_pets));
+    return Object.hash(runtimeType,shelterName,identityVerified,const DeepCollectionEquality().hash(_pets));
 }
 
 @override
 String toString() {
-    return 'ShelterInventory(shelterName: $shelterName, pets: $pets)';
+    return 'ShelterInventory(shelterName: $shelterName, identityVerified: $identityVerified, pets: $pets)';
 }
 
 
@@ -866,7 +868,7 @@ abstract mixin class _$ShelterInventoryCopyWith<$Res> implements $ShelterInvento
   factory _$ShelterInventoryCopyWith(_ShelterInventory value, $Res Function(_ShelterInventory) _then) = __$ShelterInventoryCopyWithImpl;
 @override @useResult
 $Res call({
- String shelterName, List<ShelterInventoryPet> pets
+ String shelterName, bool identityVerified, List<ShelterInventoryPet> pets
 });
 
 
@@ -883,10 +885,11 @@ class __$ShelterInventoryCopyWithImpl<$Res>
 
 /// Create a copy of ShelterInventory
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? shelterName = null,Object? pets = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? shelterName = null,Object? identityVerified = null,Object? pets = null,}) {
   return _then(_ShelterInventory(
 shelterName: null == shelterName ? _self.shelterName : shelterName // ignore: cast_nullable_to_non_nullable
-as String,pets: null == pets ? _self._pets : pets // ignore: cast_nullable_to_non_nullable
+as String,identityVerified: null == identityVerified ? _self.identityVerified : identityVerified // ignore: cast_nullable_to_non_nullable
+as bool,pets: null == pets ? _self._pets : pets // ignore: cast_nullable_to_non_nullable
 as List<ShelterInventoryPet>,
   ));
 }

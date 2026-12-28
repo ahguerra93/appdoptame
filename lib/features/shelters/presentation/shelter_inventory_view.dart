@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../common/app_dimens.dart';
+import '../../../common/widgets/shelter_name.dart';
 import '../domain/shelter_inventory.dart';
 import 'cubit/shelter_inventory_cubit.dart';
 import 'shelter_pet_cover.dart';
@@ -18,7 +19,7 @@ class ShelterInventoryView extends StatefulWidget {
 
   final String accountId;
   final Future<void> Function() onRefresh;
-  final void Function(ShelterInventoryPet, String shelterName) onPetSelected;
+  final void Function(ShelterInventoryPet, ShelterInventory) onPetSelected;
 
   @override
   State<ShelterInventoryView> createState() => _ShelterInventoryViewState();
@@ -89,7 +90,7 @@ class _ShelterInventoryViewState extends State<ShelterInventoryView> {
           onPetSelected: widget.onPetSelected,
         ),
         ShelterInventoryUnavailable() => _InventoryMessage(
-          message: 'No tienes un refugio aprobado.',
+          message: 'No tienes un refugio con el registro completo.',
           onRetry: widget.onRefresh,
         ),
         ShelterInventoryFailed() => _InventoryMessage(
@@ -110,7 +111,7 @@ class _InventoryList extends StatelessWidget {
 
   final String accountId;
   final ShelterInventory inventory;
-  final void Function(ShelterInventoryPet, String shelterName) onPetSelected;
+  final void Function(ShelterInventoryPet, ShelterInventory) onPetSelected;
 
   @override
   Widget build(BuildContext context) => SliverPadding(
@@ -121,8 +122,9 @@ class _InventoryList extends StatelessWidget {
         if (index == 0) {
           return Semantics(
             header: true,
-            child: Text(
+            child: ShelterName(
               inventory.shelterName,
+              verified: inventory.identityVerified,
               style: Theme.of(context).textTheme.titleLarge,
             ),
           );
@@ -160,7 +162,7 @@ class _InventoryList extends StatelessWidget {
               ),
             ),
           ),
-          onTap: () => onPetSelected(pet, inventory.shelterName),
+          onTap: () => onPetSelected(pet, inventory),
           title: Text(pet.name),
           subtitle: Text('$age · $status'),
         );

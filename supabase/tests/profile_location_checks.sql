@@ -22,6 +22,13 @@ begin
         'pando', 'potosi', 'santa_cruz', 'tarija'
     ], 'Unexpected department values';
 
+    insert into storage.objects (bucket_id, name)
+    select 'shelter-photos', id::text || '/profile_location_checks-qa.jpg'
+    from unnest(array[shelter]) as ids(id);
+    insert into public.shelter_photos (shelter_id, provider, bucket, object_key, sort_order)
+    select id, 'supabase', 'shelter-photos', id::text || '/profile_location_checks-qa.jpg', 0
+    from unnest(array[shelter]) as ids(id);
+
     for scenario in select * from (values
         ('city only', 'La Paz', null::public.bolivia_department, false),
         ('department only', '   ', 'la_paz'::public.bolivia_department, false),
@@ -43,7 +50,9 @@ begin
         assert found, 'Expected to update the synthetic profile';
 
         assert (public.shelter_registration_readiness()->>'profile_completed')::boolean
-            = scenario.complete, 'Unexpected readiness for ' || scenario.label;
+            is true, 'Shelter contact readiness should ignore personal location';
+        assert (public.adoption_request_readiness(p_pet_id => pet)->>'profile_completed')::boolean
+            = scenario.complete, 'Unexpected adopter readiness for ' || scenario.label;
 
         if scenario.complete then
             request_id := (public.submit_adoption_request(pet)).id;
@@ -63,8 +72,9 @@ begin
 
     set local role authenticated;
     update public.profiles set department = null where id = applicant;
-    assert not (public.shelter_registration_readiness()->>'profile_completed')::boolean;
-    assert (public.submit_adoption_request(resumed_pet)).id = resumed_request;
+    assert (public.shelter_registration_readiness()->>'profile_completed')::boolean;
+    assert not (public.adoption_request_readiness(p_pet_id => resumed_pet)->>'profile_completed')::boolean;
+    assert (public.ensure_adoption_request(resumed_pet)->>'request_id')::uuid = resumed_request;
 end;
 $$;
 

@@ -21,21 +21,46 @@ final class SupabaseShelterRegistrationRepository
   }
 
   @override
-  Future<ShelterRegistration?> loadRegistration(String accountId) async {
+  Future<ShelterRegistration?> loadRegistration(
+    String accountId, {
+    String? shelterId,
+  }) async {
     _checkAccount(accountId);
-    final readiness = await SupabaseShelterRegistrationReadinessRepository(
-      _client,
-    ).load();
+    final id =
+        shelterId ??
+        (await SupabaseShelterRegistrationReadinessRepository(
+          _client,
+        ).load()).shelterId;
     _checkAccount(accountId);
-    final id = readiness.shelterId;
     if (id == null) return null;
     final row = await _client
         .from('shelters')
         .select()
         .eq('id', id)
         .eq('representative_id', accountId)
-        .single();
-    return ShelterRegistrationRow.fromResponse(row, accountId).toEntity();
+        .maybeSingle();
+    _checkAccount(accountId);
+    return row == null
+        ? null
+        : ShelterRegistrationRow.fromResponse(row, accountId).toEntity();
+  }
+
+  @override
+  Future<String?> loadPhone(String accountId, String shelterId) async {
+    _checkAccount(accountId);
+    final row = await _client
+        .from('shelters')
+        .select('phone')
+        .eq('id', shelterId)
+        .eq('representative_id', accountId)
+        .maybeSingle()
+        .timeout(const Duration(seconds: 15));
+    _checkAccount(accountId);
+    return switch (row) {
+      null => null,
+      {'phone': final String phone} => phone,
+      _ => throw const FormatException('Invalid shelter phone'),
+    };
   }
 
   @override

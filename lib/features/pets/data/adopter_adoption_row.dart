@@ -57,7 +57,12 @@ abstract class AdopterAdoptionRow with _$AdopterAdoptionRow {
   static DateTime? _parseDate(String? value) =>
       value == null ? null : DateTime.parse(value).toUtc();
 
-  AdopterAdoptionRequest toEntity() => AdopterAdoptionRequest(
+  AdopterAdoptionRequest toEntity({
+    Uri? coverPhotoUrl,
+    DateTime? coverPhotoExpiresAt,
+  }) => AdopterAdoptionRequest(
+    coverPhotoUrl: coverPhotoUrl,
+    coverPhotoExpiresAt: coverPhotoExpiresAt,
     id: id,
     petId: petId,
     status: status,

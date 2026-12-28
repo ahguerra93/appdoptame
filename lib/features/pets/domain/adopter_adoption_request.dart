@@ -12,6 +12,8 @@ abstract class AdopterAdoptionRequest with _$AdopterAdoptionRequest {
     required AdoptionStatus status,
     required DateTime createdAt,
     String? petName,
+    Uri? coverPhotoUrl,
+    DateTime? coverPhotoExpiresAt,
     DateTime? approvedAt,
     DateTime? reviewDueAt,
     DateTime? closedAt,

@@ -116,14 +116,15 @@ class _ShelterDogsScreenState extends State<ShelterDogsScreen> {
     });
   }
 
-  void _openPet(ShelterInventoryPet pet, String shelterName) {
+  void _openPet(ShelterInventoryPet pet, ShelterInventory inventory) {
     context.pushNamed(
       AppRoutes.shelterDogDetailName,
       pathParameters: {AppRoutes.shelterPetId: pet.id},
       extra: ShelterDogDetailPreview(
         accountId: widget.accountId,
         pet: pet,
-        shelterName: shelterName,
+        shelterName: inventory.shelterName,
+        shelterIdentityVerified: inventory.identityVerified,
       ),
     );
   }
@@ -146,6 +147,15 @@ class _ShelterDogsScreenState extends State<ShelterDogsScreen> {
 
   Future<void> _refreshInventory({bool queueIfBusy = false}) async {
     if (!_isInventoryVisible) return;
+    final session = context.read<SessionCubit>();
+    await session.refreshAccess();
+    final current = session.state;
+    if (!mounted ||
+        !_isInventoryVisible ||
+        current is! SessionSignedIn ||
+        current.access?.allows(AccountPermission.manageShelters) != true) {
+      return;
+    }
     await context.read<ShelterInventoryCubit>().refresh(
       queueIfBusy: queueIfBusy,
     );

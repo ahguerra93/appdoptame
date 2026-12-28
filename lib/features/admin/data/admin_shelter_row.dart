@@ -15,6 +15,8 @@ abstract class AdminShelterRow with _$AdminShelterRow {
     required String name,
     required String city,
     required AdminShelterStatus status,
+    @Default(false) bool identityVerified,
+    RepresentativeVerificationStatus? identityStatus,
     ShelterCover? cover,
   }) = _AdminShelterRow;
 
@@ -30,6 +32,13 @@ abstract class AdminShelterRow with _$AdminShelterRow {
         name: name,
         city: city,
         status: AdminShelterStatusWire.parse(status),
+        identityVerified: row['identity_verified'] == true,
+        identityStatus: switch (row['shelter_identity_review_status']) {
+          final String status => RepresentativeVerificationStatusWire.parse(
+            status,
+          ),
+          _ => null,
+        },
         cover: shelterCoverFromResponse(row['photos']),
       );
     }
@@ -41,6 +50,8 @@ abstract class AdminShelterRow with _$AdminShelterRow {
     name: name,
     city: city,
     status: status,
+    identityVerified: identityVerified,
+    identityStatus: identityStatus,
     cover: cover,
   );
 }

@@ -19,6 +19,30 @@ const _rows = '/rest/v1/shelter_photos';
 
 void main() {
   test(
+    'loads the phone only from the bound representative and shelter',
+    () async {
+      final repository = await _repository((request) async {
+        expect(request.method, 'GET');
+        expect(request.url.path, '/rest/v1/shelters');
+        expect(request.url.queryParameters, {
+          'select': 'phone',
+          'id': 'eq.$_shelter',
+          'representative_id': 'eq.$_account',
+        });
+        return _json([
+          {'phone': '+59171234567'},
+        ]);
+      });
+
+      expect(await repository.loadPhone(_account, _shelter), '+59171234567');
+      await expectLater(
+        repository.loadPhone('other-account', _shelter),
+        throwsA(isA<AuthException>()),
+      );
+    },
+  );
+
+  test(
     'saves nullable details with the representative session and bound ID',
     () async {
       final repository = await _repository((request) async {

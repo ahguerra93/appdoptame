@@ -14,22 +14,31 @@ import '../../auth/presentation/cubit/session_cubit.dart';
 import '../domain/shelter_adoption.dart';
 import 'cubit/shelter_adoption_list_cubit.dart';
 import 'cubit/shelter_cover_cubit.dart';
+import 'cubit/shelter_registration_readiness_cubit.dart';
 import 'shelter_adoption_list.dart';
 import 'shelter_page_heading.dart';
+import 'shelter_verification_banner.dart';
 
 class ShelterRequestsScreen extends StatelessWidget {
-  const ShelterRequestsScreen({super.key});
+  const ShelterRequestsScreen({
+    super.key,
+    this.justCompletedRegistration = false,
+  });
+
+  final bool justCompletedRegistration;
 
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<SessionCubit, SessionState>(
       builder: (context, state) {
-        if (state is! SessionSignedIn ||
-            state.access?.allows(AccountPermission.manageShelters) != true) {
+        if (state is! SessionSignedIn || state.signingOut) {
           return const SizedBox.shrink();
         }
 
         final accountId = state.account.id;
+        if (state.access?.allows(AccountPermission.manageShelters) != true) {
+          return const SizedBox.shrink();
+        }
         return MultiBlocProvider(
           key: ValueKey(accountId),
           providers: [
@@ -40,8 +49,16 @@ class ShelterRequestsScreen extends StatelessWidget {
               create: (_) =>
                   getIt<ShelterCoverCubit>(param1: accountId)..refresh(),
             ),
+            BlocProvider(
+              create: (_) =>
+                  getIt<ShelterRegistrationReadinessCubit>()
+                    ..load(managedOnly: true),
+            ),
           ],
-          child: _RequestsContent(accountId: accountId),
+          child: _RequestsContent(
+            accountId: accountId,
+            justCompletedRegistration: justCompletedRegistration,
+          ),
         );
       },
     );
@@ -49,7 +66,12 @@ class ShelterRequestsScreen extends StatelessWidget {
 }
 
 class _RequestsContent extends StatefulWidget {
-  const _RequestsContent({required this.accountId});
+  const _RequestsContent({
+    required this.accountId,
+    required this.justCompletedRegistration,
+  });
+
+  final bool justCompletedRegistration;
 
   final String accountId;
 
@@ -59,11 +81,74 @@ class _RequestsContent extends StatefulWidget {
 
 class _RequestsContentState extends State<_RequestsContent> {
   var _filter = ShelterAdoptionFilter.active;
+  bool _visible = false;
 
-  Future<void> _refresh() => Future.wait<void>([
-    context.read<ShelterAdoptionListCubit>().refresh(_filter),
-    context.read<ShelterCoverCubit>().refresh(),
-  ]);
+  @override
+  void initState() {
+    super.initState();
+    if (widget.justCompletedRegistration) _showRegistrationSuccess();
+  }
+
+  @override
+  void didUpdateWidget(covariant _RequestsContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.justCompletedRegistration &&
+        !oldWidget.justCompletedRegistration) {
+      _showRegistrationSuccess();
+    }
+  }
+
+  void _showRegistrationSuccess() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_visible) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tu refugio está activo. Ya puedes publicar mascotas.'),
+        ),
+      );
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visible =
+        TickerMode.valuesOf(context).enabled &&
+        (ModalRoute.isCurrentOf(context) ?? true);
+    if (visible && !_visible) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _visible) context.read<SessionCubit>().refreshAccess();
+      });
+    }
+    _visible = visible;
+  }
+
+  Future<void> _refresh() async {
+    final session = context.read<SessionCubit>();
+    await session.refreshAccess();
+    final current = session.state;
+    if (!mounted ||
+        current is! SessionSignedIn ||
+        current.access?.allows(AccountPermission.manageShelters) != true) {
+      return;
+    }
+    await Future.wait<void>([
+      context.read<ShelterAdoptionListCubit>().refresh(_filter),
+      context.read<ShelterCoverCubit>().refresh(),
+      _loadVerification(),
+    ]);
+  }
+
+  Future<void> _loadVerification() =>
+      context.read<ShelterRegistrationReadinessCubit>().load(managedOnly: true);
+
+  Future<void> _openVerification(String shelterId) async {
+    await context.pushNamed(
+      AppRoutes.managedShelterVerificationName,
+      queryParameters: {AppRoutes.shelterRegistrationId: shelterId},
+    );
+    if (mounted) await _loadVerification();
+  }
 
   void _openRequest(String id) {
     context.pushNamed(
@@ -113,6 +198,10 @@ class _RequestsContentState extends State<_RequestsContent> {
                   ),
                 ],
               ),
+            ),
+            _ShelterStatus(
+              onVerify: _openVerification,
+              onRetry: _loadVerification,
             ),
             SafeArea(
               top: false,
@@ -189,4 +278,49 @@ class _ShelterCoverAvatar extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ShelterStatus extends StatelessWidget {
+  const _ShelterStatus({required this.onVerify, required this.onRetry});
+
+  final ValueChanged<String> onVerify;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<ShelterRegistrationReadinessCubit>().state;
+    if (state is ShelterRegistrationReadinessFailure) {
+      return _container(
+        TextButton(
+          onPressed: onRetry,
+          child: const Text('Reintentar la carga del estado del refugio'),
+        ),
+      );
+    }
+    if (state case ShelterRegistrationReadinessLoaded(:final readiness)
+        when readiness.registrationComplete && readiness.shelterId != null) {
+      if (readiness.identityVerified) return const SizedBox.shrink();
+      return _container(
+        ShelterVerificationBanner(
+          status: readiness.identityStatus,
+          onVerify: () => onVerify(readiness.shelterId!),
+        ),
+      );
+    }
+    return const SizedBox.shrink();
+  }
+
+  Widget _container(Widget child) => SafeArea(
+    top: false,
+    bottom: false,
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 620),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppDimens.space16),
+          child: child,
+        ),
+      ),
+    ),
+  );
 }

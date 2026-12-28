@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../../common/app_dimens.dart';
+import '../../../common/widgets/signed_pet_photo.dart';
 import '../../pets/presentation/preview_card.dart';
 
 class ShelterAdoptionTile extends StatelessWidget {
   const ShelterAdoptionTile({
     required this.petName,
+    this.accountId,
+    this.coverPhotoUrl,
+    this.coverPhotoExpiresAt,
     required this.applicantName,
     required this.onTap,
     required this.status,
@@ -13,6 +17,9 @@ class ShelterAdoptionTile extends StatelessWidget {
   });
 
   final String petName;
+  final String? accountId;
+  final Uri? coverPhotoUrl;
+  final DateTime? coverPhotoExpiresAt;
   final String applicantName;
   final VoidCallback onTap;
   final String status;
@@ -48,9 +55,16 @@ class ShelterAdoptionTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [Text(applicant), Text('Estado: $status')],
             ),
-            leading: const CircleAvatar(
-              radius: 26,
-              child: Icon(Icons.pets_rounded),
+            leading: ClipOval(
+              child: SizedBox.square(
+                dimension: 52,
+                child: SignedPetPhoto(
+                  accountId: accountId ?? '',
+                  url: coverPhotoUrl,
+                  expiresAt: coverPhotoExpiresAt,
+                  semanticLabel: petName,
+                ),
+              ),
             ),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: onTap,

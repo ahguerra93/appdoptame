@@ -92,6 +92,7 @@ class _CatalogPetDetailState extends State<_CatalogPetDetail> {
       return PetDetailView(
         name: profile.pet.name,
         shelterName: profile.shelterName,
+        shelterIdentityVerified: profile.shelterIdentityVerified,
         cover: _PetGallery(
           accountId: widget.accountId,
           name: profile.pet.name,
@@ -105,7 +106,9 @@ class _CatalogPetDetailState extends State<_CatalogPetDetail> {
         description: profile.pet.description,
         sections: _buildSections(profile.pet),
         onBack: context.pop,
-        actionLabel: 'Adoptar',
+        actionLabel: profile.hasActiveAdoptionRequest
+            ? 'Ver solicitud'
+            : 'Adoptar',
         onAction: () => _openAdoption(profile.pet.id),
       );
     }

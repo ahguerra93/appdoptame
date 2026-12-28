@@ -13,6 +13,8 @@ abstract class ShelterAdoption with _$ShelterAdoption {
   const factory ShelterAdoption({
     required String id,
     required String petName,
+    Uri? coverPhotoUrl,
+    DateTime? coverPhotoExpiresAt,
     required AdoptionStatus status,
     required String applicantName,
     String? applicantPhone,

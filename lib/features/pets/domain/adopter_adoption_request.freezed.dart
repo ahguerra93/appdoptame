@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AdopterAdoptionRequest {
 
- String get id; String get petId; AdoptionStatus get status; DateTime get createdAt; String? get petName; DateTime? get approvedAt; DateTime? get reviewDueAt; DateTime? get closedAt;
+ String get id; String get petId; AdoptionStatus get status; DateTime get createdAt; String? get petName; Uri? get coverPhotoUrl; DateTime? get coverPhotoExpiresAt; DateTime? get approvedAt; DateTime? get reviewDueAt; DateTime? get closedAt;
 /// Create a copy of AdopterAdoptionRequest
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $AdopterAdoptionRequestCopyWith<AdopterAdoptionRequest> get copyWith => _$Adopte
 @override
 bool operator ==(Object other) {
   final _this = this as AdopterAdoptionRequest;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdopterAdoptionRequest&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.petId, _this.petId) || other.petId == _this.petId)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.petName, _this.petName) || other.petName == _this.petName)&&(identical(other.approvedAt, _this.approvedAt) || other.approvedAt == _this.approvedAt)&&(identical(other.reviewDueAt, _this.reviewDueAt) || other.reviewDueAt == _this.reviewDueAt)&&(identical(other.closedAt, _this.closedAt) || other.closedAt == _this.closedAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdopterAdoptionRequest&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.petId, _this.petId) || other.petId == _this.petId)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.petName, _this.petName) || other.petName == _this.petName)&&(identical(other.coverPhotoUrl, _this.coverPhotoUrl) || other.coverPhotoUrl == _this.coverPhotoUrl)&&(identical(other.coverPhotoExpiresAt, _this.coverPhotoExpiresAt) || other.coverPhotoExpiresAt == _this.coverPhotoExpiresAt)&&(identical(other.approvedAt, _this.approvedAt) || other.approvedAt == _this.approvedAt)&&(identical(other.reviewDueAt, _this.reviewDueAt) || other.reviewDueAt == _this.reviewDueAt)&&(identical(other.closedAt, _this.closedAt) || other.closedAt == _this.closedAt));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AdopterAdoptionRequest;
-  return Object.hash(runtimeType,_this.id,_this.petId,_this.status,_this.createdAt,_this.petName,_this.approvedAt,_this.reviewDueAt,_this.closedAt);
+  return Object.hash(runtimeType,_this.id,_this.petId,_this.status,_this.createdAt,_this.petName,_this.coverPhotoUrl,_this.coverPhotoExpiresAt,_this.approvedAt,_this.reviewDueAt,_this.closedAt);
 }
 
 @override
 String toString() {
   final _this = this as AdopterAdoptionRequest;
-  return 'AdopterAdoptionRequest(id: ${_this.id}, petId: ${_this.petId}, status: ${_this.status}, createdAt: ${_this.createdAt}, petName: ${_this.petName}, approvedAt: ${_this.approvedAt}, reviewDueAt: ${_this.reviewDueAt}, closedAt: ${_this.closedAt})';
+  return 'AdopterAdoptionRequest(id: ${_this.id}, petId: ${_this.petId}, status: ${_this.status}, createdAt: ${_this.createdAt}, petName: ${_this.petName}, coverPhotoUrl: ${_this.coverPhotoUrl}, coverPhotoExpiresAt: ${_this.coverPhotoExpiresAt}, approvedAt: ${_this.approvedAt}, reviewDueAt: ${_this.reviewDueAt}, closedAt: ${_this.closedAt})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $AdopterAdoptionRequestCopyWith<$Res>  {
   factory $AdopterAdoptionRequestCopyWith(AdopterAdoptionRequest value, $Res Function(AdopterAdoptionRequest) _then) = _$AdopterAdoptionRequestCopyWithImpl;
 @useResult
 $Res call({
- String id, String petId, AdoptionStatus status, DateTime createdAt, String? petName, DateTime? approvedAt, DateTime? reviewDueAt, DateTime? closedAt
+ String id, String petId, AdoptionStatus status, DateTime createdAt, String? petName, Uri? coverPhotoUrl, DateTime? coverPhotoExpiresAt, DateTime? approvedAt, DateTime? reviewDueAt, DateTime? closedAt
 });
 
 
@@ -68,14 +68,16 @@ class _$AdopterAdoptionRequestCopyWithImpl<$Res>
 
 /// Create a copy of AdopterAdoptionRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? petId = null,Object? status = null,Object? createdAt = null,Object? petName = freezed,Object? approvedAt = freezed,Object? reviewDueAt = freezed,Object? closedAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? petId = null,Object? status = null,Object? createdAt = null,Object? petName = freezed,Object? coverPhotoUrl = freezed,Object? coverPhotoExpiresAt = freezed,Object? approvedAt = freezed,Object? reviewDueAt = freezed,Object? closedAt = freezed,}) {
   return _then(AdopterAdoptionRequest(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,petId: null == petId ? _self.petId : petId // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as AdoptionStatus,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,petName: freezed == petName ? _self.petName : petName // ignore: cast_nullable_to_non_nullable
-as String?,approvedAt: freezed == approvedAt ? _self.approvedAt : approvedAt // ignore: cast_nullable_to_non_nullable
+as String?,coverPhotoUrl: freezed == coverPhotoUrl ? _self.coverPhotoUrl : coverPhotoUrl // ignore: cast_nullable_to_non_nullable
+as Uri?,coverPhotoExpiresAt: freezed == coverPhotoExpiresAt ? _self.coverPhotoExpiresAt : coverPhotoExpiresAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,approvedAt: freezed == approvedAt ? _self.approvedAt : approvedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,reviewDueAt: freezed == reviewDueAt ? _self.reviewDueAt : reviewDueAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,closedAt: freezed == closedAt ? _self.closedAt : closedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,
@@ -163,10 +165,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String petId,  AdoptionStatus status,  DateTime createdAt,  String? petName,  DateTime? approvedAt,  DateTime? reviewDueAt,  DateTime? closedAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String petId,  AdoptionStatus status,  DateTime createdAt,  String? petName,  Uri? coverPhotoUrl,  DateTime? coverPhotoExpiresAt,  DateTime? approvedAt,  DateTime? reviewDueAt,  DateTime? closedAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AdopterAdoptionRequest() when $default != null:
-return $default(_that.id,_that.petId,_that.status,_that.createdAt,_that.petName,_that.approvedAt,_that.reviewDueAt,_that.closedAt);case _:
+return $default(_that.id,_that.petId,_that.status,_that.createdAt,_that.petName,_that.coverPhotoUrl,_that.coverPhotoExpiresAt,_that.approvedAt,_that.reviewDueAt,_that.closedAt);case _:
   return orElse();
 
 }
@@ -184,10 +186,10 @@ return $default(_that.id,_that.petId,_that.status,_that.createdAt,_that.petName,
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String petId,  AdoptionStatus status,  DateTime createdAt,  String? petName,  DateTime? approvedAt,  DateTime? reviewDueAt,  DateTime? closedAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String petId,  AdoptionStatus status,  DateTime createdAt,  String? petName,  Uri? coverPhotoUrl,  DateTime? coverPhotoExpiresAt,  DateTime? approvedAt,  DateTime? reviewDueAt,  DateTime? closedAt)  $default,) {final _that = this;
 switch (_that) {
 case _AdopterAdoptionRequest():
-return $default(_that.id,_that.petId,_that.status,_that.createdAt,_that.petName,_that.approvedAt,_that.reviewDueAt,_that.closedAt);case _:
+return $default(_that.id,_that.petId,_that.status,_that.createdAt,_that.petName,_that.coverPhotoUrl,_that.coverPhotoExpiresAt,_that.approvedAt,_that.reviewDueAt,_that.closedAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -204,10 +206,10 @@ return $default(_that.id,_that.petId,_that.status,_that.createdAt,_that.petName,
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String petId,  AdoptionStatus status,  DateTime createdAt,  String? petName,  DateTime? approvedAt,  DateTime? reviewDueAt,  DateTime? closedAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String petId,  AdoptionStatus status,  DateTime createdAt,  String? petName,  Uri? coverPhotoUrl,  DateTime? coverPhotoExpiresAt,  DateTime? approvedAt,  DateTime? reviewDueAt,  DateTime? closedAt)?  $default,) {final _that = this;
 switch (_that) {
 case _AdopterAdoptionRequest() when $default != null:
-return $default(_that.id,_that.petId,_that.status,_that.createdAt,_that.petName,_that.approvedAt,_that.reviewDueAt,_that.closedAt);case _:
+return $default(_that.id,_that.petId,_that.status,_that.createdAt,_that.petName,_that.coverPhotoUrl,_that.coverPhotoExpiresAt,_that.approvedAt,_that.reviewDueAt,_that.closedAt);case _:
   return null;
 
 }
@@ -219,7 +221,7 @@ return $default(_that.id,_that.petId,_that.status,_that.createdAt,_that.petName,
 
 
 class _AdopterAdoptionRequest implements AdopterAdoptionRequest {
-  const _AdopterAdoptionRequest({required this.id, required this.petId, required this.status, required this.createdAt, this.petName, this.approvedAt, this.reviewDueAt, this.closedAt});
+  const _AdopterAdoptionRequest({required this.id, required this.petId, required this.status, required this.createdAt, this.petName, this.coverPhotoUrl, this.coverPhotoExpiresAt, this.approvedAt, this.reviewDueAt, this.closedAt});
   
 
 @override final  String id;
@@ -227,6 +229,8 @@ class _AdopterAdoptionRequest implements AdopterAdoptionRequest {
 @override final  AdoptionStatus status;
 @override final  DateTime createdAt;
 @override final  String? petName;
+@override final  Uri? coverPhotoUrl;
+@override final  DateTime? coverPhotoExpiresAt;
 @override final  DateTime? approvedAt;
 @override final  DateTime? reviewDueAt;
 @override final  DateTime? closedAt;
@@ -241,18 +245,18 @@ _$AdopterAdoptionRequestCopyWith<_AdopterAdoptionRequest> get copyWith => __$Ado
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdopterAdoptionRequest&&(identical(other.id, id) || other.id == id)&&(identical(other.petId, petId) || other.petId == petId)&&(identical(other.status, status) || other.status == status)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.petName, petName) || other.petName == petName)&&(identical(other.approvedAt, approvedAt) || other.approvedAt == approvedAt)&&(identical(other.reviewDueAt, reviewDueAt) || other.reviewDueAt == reviewDueAt)&&(identical(other.closedAt, closedAt) || other.closedAt == closedAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdopterAdoptionRequest&&(identical(other.id, id) || other.id == id)&&(identical(other.petId, petId) || other.petId == petId)&&(identical(other.status, status) || other.status == status)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.petName, petName) || other.petName == petName)&&(identical(other.coverPhotoUrl, coverPhotoUrl) || other.coverPhotoUrl == coverPhotoUrl)&&(identical(other.coverPhotoExpiresAt, coverPhotoExpiresAt) || other.coverPhotoExpiresAt == coverPhotoExpiresAt)&&(identical(other.approvedAt, approvedAt) || other.approvedAt == approvedAt)&&(identical(other.reviewDueAt, reviewDueAt) || other.reviewDueAt == reviewDueAt)&&(identical(other.closedAt, closedAt) || other.closedAt == closedAt));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,petId,status,createdAt,petName,approvedAt,reviewDueAt,closedAt);
+    return Object.hash(runtimeType,id,petId,status,createdAt,petName,coverPhotoUrl,coverPhotoExpiresAt,approvedAt,reviewDueAt,closedAt);
 }
 
 @override
 String toString() {
-    return 'AdopterAdoptionRequest(id: $id, petId: $petId, status: $status, createdAt: $createdAt, petName: $petName, approvedAt: $approvedAt, reviewDueAt: $reviewDueAt, closedAt: $closedAt)';
+    return 'AdopterAdoptionRequest(id: $id, petId: $petId, status: $status, createdAt: $createdAt, petName: $petName, coverPhotoUrl: $coverPhotoUrl, coverPhotoExpiresAt: $coverPhotoExpiresAt, approvedAt: $approvedAt, reviewDueAt: $reviewDueAt, closedAt: $closedAt)';
 }
 
 
@@ -263,7 +267,7 @@ abstract mixin class _$AdopterAdoptionRequestCopyWith<$Res> implements $AdopterA
   factory _$AdopterAdoptionRequestCopyWith(_AdopterAdoptionRequest value, $Res Function(_AdopterAdoptionRequest) _then) = __$AdopterAdoptionRequestCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String petId, AdoptionStatus status, DateTime createdAt, String? petName, DateTime? approvedAt, DateTime? reviewDueAt, DateTime? closedAt
+ String id, String petId, AdoptionStatus status, DateTime createdAt, String? petName, Uri? coverPhotoUrl, DateTime? coverPhotoExpiresAt, DateTime? approvedAt, DateTime? reviewDueAt, DateTime? closedAt
 });
 
 
@@ -280,14 +284,16 @@ class __$AdopterAdoptionRequestCopyWithImpl<$Res>
 
 /// Create a copy of AdopterAdoptionRequest
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? petId = null,Object? status = null,Object? createdAt = null,Object? petName = freezed,Object? approvedAt = freezed,Object? reviewDueAt = freezed,Object? closedAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? petId = null,Object? status = null,Object? createdAt = null,Object? petName = freezed,Object? coverPhotoUrl = freezed,Object? coverPhotoExpiresAt = freezed,Object? approvedAt = freezed,Object? reviewDueAt = freezed,Object? closedAt = freezed,}) {
   return _then(_AdopterAdoptionRequest(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,petId: null == petId ? _self.petId : petId // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as AdoptionStatus,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,petName: freezed == petName ? _self.petName : petName // ignore: cast_nullable_to_non_nullable
-as String?,approvedAt: freezed == approvedAt ? _self.approvedAt : approvedAt // ignore: cast_nullable_to_non_nullable
+as String?,coverPhotoUrl: freezed == coverPhotoUrl ? _self.coverPhotoUrl : coverPhotoUrl // ignore: cast_nullable_to_non_nullable
+as Uri?,coverPhotoExpiresAt: freezed == coverPhotoExpiresAt ? _self.coverPhotoExpiresAt : coverPhotoExpiresAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,approvedAt: freezed == approvedAt ? _self.approvedAt : approvedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,reviewDueAt: freezed == reviewDueAt ? _self.reviewDueAt : reviewDueAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,closedAt: freezed == closedAt ? _self.closedAt : closedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,

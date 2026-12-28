@@ -20,14 +20,6 @@ final class FindAdminShelterRequest {
       _repository.find(shelterId);
 }
 
-final class ApproveAdminShelterRequest {
-  const ApproveAdminShelterRequest(this._repository);
-
-  final AdminShelterRepository _repository;
-
-  Future<void> call(String shelterId) => _repository.approve(shelterId);
-}
-
 final class LoadAdminShelterPhotos {
   const LoadAdminShelterPhotos(this._repository);
 
@@ -53,4 +45,13 @@ final class ApproveAdminIdentity {
 
   Future<void> call(String verificationId) =>
       _repository.approveIdentity(verificationId);
+}
+
+final class RejectAdminIdentity {
+  const RejectAdminIdentity(this._repository);
+
+  final AdminShelterRepository _repository;
+
+  Future<void> call(String verificationId, String reason) =>
+      _repository.rejectIdentity(verificationId, reason);
 }

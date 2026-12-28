@@ -27,12 +27,16 @@ final class SupabasePersonalProfileRepository
   @override
   Future<PersonalProfile?> save(
     String accountId,
-    PersonalProfile profile,
-  ) async {
+    PersonalProfile profile, {
+    bool includeLocation = true,
+  }) async {
     _requireAccount(accountId);
     final rows = await _client
         .from('profiles')
-        .update(PersonalProfileRow.fromEntity(profile).toUpdate())
+        .update(
+          PersonalProfileRow.fromEntity(profile)
+              .toUpdate(includeLocation: includeLocation),
+        )
         .eq('id', accountId)
         .select(PersonalProfileRow.fields)
         .timeout(_timeout);

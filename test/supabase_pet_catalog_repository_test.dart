@@ -11,6 +11,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 const _petId = '91f35a5a-4082-4cdb-8024-4e9aa7de31de';
 const _accountId = 'cc320ef2-eaaf-49cd-8498-f109c08802e2';
+const _noAdoption = {
+  'request_id': null,
+  'request_status': null,
+  'profile_completed': false,
+  'identity_submitted': false,
+  'identity_verified': false,
+  'identity_status': null,
+  'identity_rejection_reason': null,
+};
 const _shelterId = 'e3b42443-95b1-4784-999f-d49068ada839';
 const _pet = {
   'id': _petId,
@@ -439,6 +448,9 @@ void main() {
         final path = request.url.path;
         calls.add(path);
         switch (path) {
+          case '/rest/v1/rpc/adoption_request_readiness':
+            expect(jsonDecode(request.body), {'p_pet_id': _petId});
+            return _json(_noAdoption);
           case '/rest/v1/available_pets':
             expect(request.url.queryParameters['id'], 'eq.$_petId');
             expect(
@@ -455,7 +467,10 @@ void main() {
             ]);
           case '/rest/v1/rpc/list_approved_shelters':
             expect(request.url.queryParameters['id'], 'eq.$_shelterId');
-            return _json({'name': 'Approved shelter'});
+            return _json({
+              'name': 'Approved shelter',
+              'identity_verified': true,
+            });
           case '/rest/v1/pet_photos':
             expect(request.url.queryParameters['pet_id'], 'eq.$_petId');
             expect(request.url.queryParameters['bucket'], 'eq.pet-photos');
@@ -499,11 +514,13 @@ void main() {
       expect(profile?.pet.name, 'Moka');
       expect(profile?.pet.isFavorite, isTrue);
       expect(profile?.shelterName, 'Approved shelter');
+      expect(profile?.shelterIdentityVerified, isTrue);
       expect(profile?.gallery.map((photo) => photo.url.pathSegments.last), [
         'first.png',
         'last.png',
       ]);
       expect(calls, [
+        '/rest/v1/rpc/adoption_request_readiness',
         '/rest/v1/available_pets',
         '/rest/v1/rpc/list_approved_shelters',
         '/rest/v1/pet_photos',
@@ -515,6 +532,7 @@ void main() {
   test('maps a detail with no visible favorite row to false', () async {
     final repository = _repository(
       (request) async => switch (request.url.path) {
+        '/rest/v1/rpc/adoption_request_readiness' => _json(_noAdoption),
         '/rest/v1/available_pets' => _json([
           {..._pet, 'viewer_favorites': []},
         ]),
@@ -527,10 +545,42 @@ void main() {
   });
 
   test(
+    'returns reserved pet details to the adopter with an active request',
+    () async {
+      final repository = _repository(
+        (request) async => switch (request.url.path) {
+          '/rest/v1/rpc/adoption_request_readiness' => _json({
+            ..._noAdoption,
+            'request_id': 'request-1',
+            'request_status': 'in_progress',
+            'identity_status': 'approved',
+            'identity_submitted': true,
+            'identity_verified': true,
+          }),
+          '/rest/v1/available_pets' => _json([]),
+          '/rest/v1/pets' => _json([
+            {..._pet, 'viewer_favorites': []},
+          ]),
+          '/rest/v1/rpc/list_approved_shelters' => _json({'name': 'Shelter'}),
+          '/rest/v1/pet_photos' => _json([]),
+          _ => fail('Unexpected request to ${request.url.path}'),
+        },
+      );
+      final profile = await repository.findPet(_petId);
+      expect(profile?.pet.id, _petId);
+      expect(profile?.hasActiveAdoptionRequest, isTrue);
+      expect(profile?.adoption?.requestId, 'request-1');
+    },
+  );
+
+  test(
     'stops lookup when the pet is unavailable or the ID is invalid',
     () async {
       var calls = 0;
       final repository = _repository((request) async {
+        if (request.url.path == '/rest/v1/rpc/adoption_request_readiness') {
+          return _json(_noAdoption);
+        }
         calls++;
         expect(request.url.path, '/rest/v1/available_pets');
         return _json([]);

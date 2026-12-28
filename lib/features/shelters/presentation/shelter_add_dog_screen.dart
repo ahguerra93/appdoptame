@@ -203,7 +203,8 @@ class _AddDogFormState extends State<_AddDogForm> {
   };
 
   String _errorLabel(AddPetError error) => switch (error) {
-    AddPetError.unavailableShelter => 'Tu cuenta no tiene un refugio aprobado.',
+    AddPetError.unavailableShelter =>
+      'Tu cuenta no tiene un refugio con el registro completo.',
     AddPetError.draftRejected =>
       'No pudimos guardar el perro. Intenta de nuevo.',
     AddPetError.unknownDraft => 'No pudimos confirmar si se guardó el perro. Revisa el inventario antes de agregarlo de nuevo.',

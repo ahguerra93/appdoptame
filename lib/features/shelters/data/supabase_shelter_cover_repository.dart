@@ -1,7 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../domain/load_shelter_cover.dart';
-import 'approved_shelter_lookup.dart';
+import 'managed_shelter_lookup.dart';
 import 'list_shelters_function.dart';
 
 final class SupabaseShelterCoverRepository implements ShelterCoverRepository {
@@ -11,7 +11,7 @@ final class SupabaseShelterCoverRepository implements ShelterCoverRepository {
 
   @override
   Future<ShelterCover?> load(String representativeId) async {
-    final shelter = await findApprovedShelter(_client, representativeId);
+    final shelter = await findManagedShelter(_client, representativeId);
     if (shelter == null) return null;
     if (shelter case {'id': final String id}) {
       final result = await ListSheltersFunction(

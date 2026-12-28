@@ -40,7 +40,7 @@ class FakePetBackend implements PetCreationRepository, PetPhotoStorage {
   void Function()? afterPublish;
 
   @override
-  Future<String?> findApprovedShelter(String representativeId) async {
+  Future<String?> findManagedShelter(String representativeId) async {
     calls.add('shelter:$representativeId');
     return shelterId;
   }

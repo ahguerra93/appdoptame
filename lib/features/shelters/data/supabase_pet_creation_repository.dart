@@ -4,7 +4,7 @@ import '../../pets/domain/pet_attributes.dart';
 import '../domain/pet_creation_repository.dart';
 import '../domain/pet_submission.dart';
 import '../domain/shelter_inventory.dart';
-import 'approved_shelter_lookup.dart' as lookup;
+import 'managed_shelter_lookup.dart' as lookup;
 
 final class SupabasePetCreationRepository implements PetCreationRepository {
   const SupabasePetCreationRepository(this._client);
@@ -12,9 +12,9 @@ final class SupabasePetCreationRepository implements PetCreationRepository {
   final SupabaseClient _client;
 
   @override
-  Future<String?> findApprovedShelter(String representativeId) async {
+  Future<String?> findManagedShelter(String representativeId) async {
     if (_client.auth.currentUser?.id != representativeId) return null;
-    final shelter = await lookup.findApprovedShelter(_client, representativeId);
+    final shelter = await lookup.findManagedShelter(_client, representativeId);
     return shelter?['id'] as String?;
   }
 

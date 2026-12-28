@@ -35,6 +35,8 @@ abstract class AdminShelterRequest with _$AdminShelterRequest {
     required String name,
     required String city,
     required AdminShelterStatus status,
+    @Default(false) bool identityVerified,
+    RepresentativeVerificationStatus? identityStatus,
     ShelterCover? cover,
   }) = _AdminShelterRequest;
 }
@@ -58,6 +60,6 @@ abstract class AdminShelterDetails with _$AdminShelterDetails {
       verification?.status;
 
   bool get canReviewIdentity =>
-      request.status == AdminShelterStatus.pending &&
+      request.status != AdminShelterStatus.rejected &&
       verificationStatus == RepresentativeVerificationStatus.pending;
 }

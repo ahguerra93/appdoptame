@@ -30,7 +30,16 @@ final class SupabaseAuthRepository implements AuthRepository {
       if (granted is! bool) throw AuthFailure.unavailable;
       if (granted) permissions.add(field.permission);
     }
-    return AccountAccess(permissions: permissions);
+    final incompleteShelterId = result['incomplete_shelter_id'];
+    if (incompleteShelterId != null &&
+        (incompleteShelterId is! String ||
+            incompleteShelterId.trim().isEmpty)) {
+      throw AuthFailure.unavailable;
+    }
+    return AccountAccess(
+      permissions: permissions,
+      incompleteShelterId: incompleteShelterId as String?,
+    );
   }
 
   @override
@@ -72,7 +81,10 @@ final class SupabaseAuthRepository implements AuthRepository {
   @override
   Future<void> signIn({required String email, required String password}) async {
     try {
-      final result = await _auth.signInWithPassword(email: email, password: password);
+      final result = await _auth.signInWithPassword(
+        email: email,
+        password: password,
+      );
       if (result.session == null) throw AuthFailure.unavailable;
     } on Exception catch (error) {
       throw _failureFrom(error);
@@ -94,22 +106,27 @@ final class SupabaseAuthRepository implements AuthRepository {
   }
 
   @override
-  Stream<GoogleSignInIssue> watchGoogleSignInIssues() => _auth.onAuthStateChange.transform(
-    StreamTransformer<AuthState, GoogleSignInIssue>.fromHandlers(
-      handleData: (_, _) {},
-      handleError: (error, _, sink) {
-        if (_auth.currentSession != null || error is! AuthException) return;
-        sink.add(
-          error.code == 'access_denied' || error.statusCode == 'access_denied'
-              ? GoogleSignInIssue.cancelled
-              : GoogleSignInIssue.failed,
-        );
-      },
-    ),
-  );
+  Stream<GoogleSignInIssue> watchGoogleSignInIssues() =>
+      _auth.onAuthStateChange.transform(
+        StreamTransformer<AuthState, GoogleSignInIssue>.fromHandlers(
+          handleData: (_, _) {},
+          handleError: (error, _, sink) {
+            if (_auth.currentSession != null || error is! AuthException) return;
+            sink.add(
+              error.code == 'access_denied' ||
+                      error.statusCode == 'access_denied'
+                  ? GoogleSignInIssue.cancelled
+                  : GoogleSignInIssue.failed,
+            );
+          },
+        ),
+      );
 
   @override
-  Future<SignUpOutcome> signUp({required String email, required String password}) async {
+  Future<SignUpOutcome> signUp({
+    required String email,
+    required String password,
+  }) async {
     try {
       final response = await _auth.signUp(email: email, password: password);
       if (response.session != null) return SignUpOutcome.sessionStarted;
@@ -117,8 +134,10 @@ final class SupabaseAuthRepository implements AuthRepository {
       throw AuthFailure.unavailable;
     } on Exception catch (error) {
       throw switch (error) {
-        AuthWeakPasswordException() || AuthException(code: 'weak_password') => SignUpFailure.weakPassword,
-        AuthException(code: 'user_already_exists' || 'email_exists') => SignUpFailure.accountExists,
+        AuthWeakPasswordException() ||
+        AuthException(code: 'weak_password') => SignUpFailure.weakPassword,
+        AuthException(code: 'user_already_exists' || 'email_exists') =>
+          SignUpFailure.accountExists,
         _ => _failureFrom(error),
       };
     }
@@ -130,7 +149,9 @@ final class SupabaseAuthRepository implements AuthRepository {
       throw AuthFailure.unavailable;
     }
     try {
-      await _client.from('profiles').upsert({'id': accountId}, onConflict: 'id', ignoreDuplicates: true);
+      await _client
+          .from('profiles')
+          .upsert({'id': accountId}, onConflict: 'id', ignoreDuplicates: true);
     } on Exception catch (error) {
       throw _failureFrom(error);
     }
@@ -154,8 +175,10 @@ final class SupabaseAuthRepository implements AuthRepository {
 
   AuthFailure _failureFrom(Object error) => switch (error) {
     AuthFailure() => error,
-    AuthRetryableFetchException() || TimeoutException() => AuthFailure.connection,
-    AuthException(code: 'invalid_credentials' || 'email_not_confirmed') => AuthFailure.invalidCredentials,
+    AuthRetryableFetchException() ||
+    TimeoutException() => AuthFailure.connection,
+    AuthException(code: 'invalid_credentials' || 'email_not_confirmed') =>
+      AuthFailure.invalidCredentials,
     _ => AuthFailure.unavailable,
   };
 }

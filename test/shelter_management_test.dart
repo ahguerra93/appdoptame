@@ -115,8 +115,18 @@ void main() {
       await _tap(tester, find.byType(BackButton));
       expect(_requestFor('Yali'), findsOneWidget);
       await _takeAction(tester, 'Yali', 'Aprobar');
-      await _takeAction(tester, 'Croqueta', 'Rechazar');
-      await _takeAction(tester, 'Luna', 'Rechazar');
+      for (final dog in ['Croqueta', 'Luna']) {
+        await _takeAction(tester, dog, 'Rechazar');
+        final dialog = find.byType(AlertDialog);
+        await tester.enterText(
+          find.descendant(of: dialog, matching: find.byType(TextField)),
+          'Motivo de prueba',
+        );
+        await _tap(
+          tester,
+          find.descendant(of: dialog, matching: find.text('Rechazar')),
+        );
+      }
       expect(_requestFor('Yali'), findsOneWidget);
       expect(_requestFor('Croqueta'), findsNothing);
       expect(_requestFor('Luna'), findsNothing);
@@ -151,6 +161,32 @@ void main() {
       expect(find.text('Luna'), findsOneWidget);
     },
   );
+
+  testWidgets('Shelter detail explains when applicant contact is available', (
+    tester,
+  ) async {
+    final adoption = _adoptions.first.copyWith(
+      status: AdoptionStatus.awaitingVerification,
+      applicantPhone: null,
+      applicantCity: null,
+    );
+    await _open(
+      tester,
+      '${AppRoutes.shelterRequests}/${adoption.id}',
+      adoptions: FakeShelterAdoptionRepository(adoptions: [adoption]),
+    );
+
+    expect(find.text('Lucía Méndez'), findsOneWidget);
+    expect(find.text('Verificación de identidad'), findsOneWidget);
+    expect(
+      find.text(
+        'El número celular y la ciudad estarán disponibles al '
+        'aprobar la verificación de identidad.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Sin información'), findsNothing);
+  });
 
   testWidgets('Signing out and back in preserves stored decisions', (
     tester,
@@ -528,7 +564,8 @@ void main() {
         );
       }
       for (final field in [
-        find.text('Casa y departamento'),
+        find.widgetWithText(FilterChip, 'Casa'),
+        find.widgetWithText(FilterChip, 'Departamento'),
         find.text('Macho'),
         find.widgetWithText(FilterChip, 'Cachorro'),
         find.widgetWithText(FilterChip, 'Pequeño'),

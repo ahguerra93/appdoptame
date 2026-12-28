@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app_colors.dart';
 import '../../../app_text_styles.dart';
 import '../../../common/app_dimens.dart';
+import '../../../common/widgets/shelter_name.dart';
 import '../../../common/widgets/blue_section_header.dart';
 import '../../../common/widgets/signed_pet_photo.dart';
 import '../../../config/routing/router.dart';
@@ -111,18 +112,19 @@ class _AdminRequestsContentState extends State<_AdminRequestsContent> {
       ),
     ],
     AdminShelterListFailed() => [
-      _ListMessage('No pudimos cargar las solicitudes.', onRetry: _refresh),
+      _ListMessage('No pudimos cargar las verificaciones.', onRetry: _refresh),
     ],
     AdminShelterListLoaded(:final requests, :final refreshFailed) => [
       if (refreshFailed)
         _ListMessage(
-          'No pudimos actualizar las solicitudes.',
+          'No pudimos actualizar las verificaciones.',
           onRetry: _refresh,
         ),
       if (requests.isEmpty)
         _ListMessage(switch (state.period) {
-          AdminShelterRequestPeriod.current => 'No hay solicitudes actuales.',
-          AdminShelterRequestPeriod.past => 'No hay solicitudes pasadas.',
+          AdminShelterRequestPeriod.current =>
+            'No hay identidades por verificar.',
+          AdminShelterRequestPeriod.past => 'No hay verificaciones pasadas.',
         }),
       for (final request in requests)
         _RequestTile(
@@ -211,14 +213,14 @@ class _AdminRequestsContentState extends State<_AdminRequestsContent> {
                             ButtonSegment(
                               value: AdminShelterRequestPeriod.current,
                               label: Text(
-                                'Solicitudes actuales',
+                                'Por verificar',
                                 textAlign: TextAlign.center,
                               ),
                             ),
                             ButtonSegment(
                               value: AdminShelterRequestPeriod.past,
                               label: Text(
-                                'Solicitudes pasadas',
+                                'Verificaciones pasadas',
                                 textAlign: TextAlign.center,
                               ),
                             ),
@@ -265,13 +267,13 @@ class _RequestTile extends StatelessWidget {
         ),
         horizontalTitleGap: AppDimens.space8,
         titleTextStyle: theme.textTheme.headlineMedium,
-        title: Text(request.name),
+        title: ShelterName(request.name, verified: request.identityVerified),
         subtitle: Text.rich(
           TextSpan(
             text: '${request.city} · ',
             children: [
               TextSpan(
-                text: request.status.label,
+                text: request.identityStatus?.label ?? 'Sin verificación',
                 style: TextStyle(
                   color: colors.onSurface,
                   fontWeight: FontWeight.w700,

@@ -23,10 +23,18 @@ final class FakePersonalProfileRepository implements PersonalProfileRepository {
   @override
   Future<PersonalProfile?> save(
     String accountId,
-    PersonalProfile profile,
-  ) async {
+    PersonalProfile profile, {
+    bool includeLocation = true,
+  }) async {
     if (onSave case final save?) return save(accountId, profile);
-    return _profiles[accountId] = profile;
+    final existing = _profiles[accountId];
+    return _profiles[accountId] = includeLocation
+        ? profile
+        : profile.copyWith(
+            address: existing?.address,
+            city: existing?.city,
+            department: existing?.department,
+          );
   }
 }
 

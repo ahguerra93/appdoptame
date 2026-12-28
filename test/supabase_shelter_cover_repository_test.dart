@@ -35,7 +35,7 @@ void main() {
               request.url.queryParameters['representative_id'],
               'eq.rep-a',
             );
-            expect(request.url.queryParameters['status'], 'eq.approved');
+            expect(request.url.queryParameters['can_operate'], 'eq.true');
             data = {'id': shelterId, 'name': 'QA Shelter'};
           } else {
             expect(request.url.path, '/functions/v1/list-shelters');

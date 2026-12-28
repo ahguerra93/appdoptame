@@ -117,6 +117,7 @@ void main() {
           case '/rest/v1/rpc/current_account_access':
             return _jsonResponse({
               'can_manage_shelters': false,
+              'incomplete_shelter_id': 'pending-shelter',
               'is_admin': false,
             });
           default:
@@ -138,7 +139,10 @@ void main() {
       await repository.ensureProfile(_id);
       await repository.ensureProfile(_id);
       expect(profileWrites, 2);
-      expect((await repository.loadAccountAccess()).permissions, isEmpty);
+      final access = await repository.loadAccountAccess();
+      expect(access.permissions, isEmpty);
+      expect(access.incompleteShelterId, 'pending-shelter');
+      expect(access.hasShelterRegistration, isTrue);
     },
   );
 

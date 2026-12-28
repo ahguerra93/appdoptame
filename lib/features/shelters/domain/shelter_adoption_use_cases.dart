@@ -28,6 +28,15 @@ final class DecideShelterAdoption {
 
   final ShelterAdoptionRepository _repository;
 
-  Future<void> call(String requestId, ShelterAdoptionDecision decision) =>
-      _repository.decide(requestId, decision);
+  Future<void> call(
+    String requestId,
+    ShelterAdoptionDecision decision, {
+    String? reason,
+    bool identityRelated = false,
+  }) => _repository.decide(
+    requestId,
+    decision,
+    reason: reason,
+    identityRelated: identityRelated,
+  );
 }

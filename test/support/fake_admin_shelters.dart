@@ -37,15 +37,16 @@ final rejectedShelter = pendingShelter.copyWith(
 );
 
 final class FakeAdminShelterRepository implements AdminShelterRepository {
-  FakeAdminShelterRepository({
-    List<AdminShelterDetails> shelters = const [pendingShelter],
-  }) : entries = {for (final shelter in shelters) shelter.request.id: shelter};
+  FakeAdminShelterRepository({List<AdminShelterDetails>? shelters})
+    : entries = {
+        for (final shelter in shelters ?? [pendingIdentityShelter])
+          shelter.request.id: shelter,
+      };
 
   final Map<String, AdminShelterDetails> entries;
-  final approvals = <String>[];
   final identityApprovals = <String>[];
   final identityReads = <String>[];
-  Future<void> Function(String)? onApprove;
+  final identityRejections = <(String, String)>[];
   Future<void> Function(String)? onApproveIdentity;
   Future<List<AdminShelterPhoto>> Function(String)? onLoadPhotos;
   Future<List<AdminShelterRequest>> Function(AdminShelterRequestPeriod)? onLoad;
@@ -58,9 +59,13 @@ final class FakeAdminShelterRepository implements AdminShelterRepository {
     if (onLoad case final load?) return load(period);
     return [
       for (final shelter in entries.values)
-        if ((shelter.request.status == AdminShelterStatus.pending) ==
-            (period == AdminShelterRequestPeriod.current))
-          shelter.request,
+        if (period == AdminShelterRequestPeriod.current
+            ? shelter.canReviewIdentity
+            : shelter.verificationStatus ==
+                      RepresentativeVerificationStatus.approved ||
+                  shelter.verificationStatus ==
+                      RepresentativeVerificationStatus.rejected)
+          shelter.request.copyWith(identityStatus: shelter.verificationStatus),
     ];
   }
 
@@ -102,13 +107,16 @@ final class FakeAdminShelterRepository implements AdminShelterRepository {
   }
 
   @override
-  Future<void> approve(String shelterId) async {
-    approvals.add(shelterId);
-    if (onApprove case final approve?) await approve(shelterId);
-    final shelter = entries[shelterId]!;
-    entries[shelterId] = shelter.copyWith(
-      request: shelter.request.copyWith(status: AdminShelterStatus.approved),
-      reviewedAt: DateTime(2026, 12, 14, 12),
+  Future<void> rejectIdentity(String verificationId, String reason) async {
+    identityRejections.add((verificationId, reason));
+    final shelter = entries.values.singleWhere(
+      (shelter) => shelter.verification?.id == verificationId,
+    );
+    entries[shelter.request.id] = shelter.copyWith(
+      verification: shelter.verification!.copyWith(
+        status: RepresentativeVerificationStatus.rejected,
+        rejectionReason: reason,
+      ),
     );
   }
 }

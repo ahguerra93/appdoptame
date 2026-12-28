@@ -236,6 +236,7 @@ class _HomeShelterCarousel extends StatelessWidget {
                 _HomePreviewCard(
                   key: ValueKey(shelter.id),
                   title: shelter.name,
+                  shelterIdentityVerified: shelter.identityVerified,
                   subtitle: shelter.city,
                   artwork: SignedPetPhoto(
                     accountId: accountId,
@@ -558,12 +559,14 @@ class _HomePreviewCard extends StatelessWidget {
     required this.subtitle,
     required this.artwork,
     this.onTap,
+    this.shelterIdentityVerified = false,
     super.key,
   });
 
   final String title;
   final String subtitle;
   final Widget artwork;
+  final bool shelterIdentityVerified;
   final VoidCallback? onTap;
 
   @override
@@ -572,7 +575,11 @@ class _HomePreviewCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AspectRatio(aspectRatio: 1.2, child: artwork),
-        PreviewCardCaption(title: title, subtitle: subtitle),
+        PreviewCardCaption(
+          title: title,
+          subtitle: subtitle,
+          shelterIdentityVerified: shelterIdentityVerified,
+        ),
       ],
     );
     return PreviewCardSurface(

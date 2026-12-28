@@ -76,6 +76,7 @@ void main() {
 
       expect(_path(router), landing);
       expect(find.byType(content), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     testWidgets('$label gets the matching drawer controls and routes', (
@@ -155,6 +156,48 @@ void main() {
       expect(find.text('Registra tu refugio'), findsOneWidget);
     });
   }
+
+  testWidgets(
+    'incomplete registrations return to their checklist from the dashboard',
+    (tester) async {
+      var access = _representative;
+      final auth = FakeAuthRepository(account: _account)
+        ..checkAccess = (_) async => access;
+      final router = await _openApp(tester, auth);
+      expect(_path(router), AppRoutes.shelterRequests);
+      expect(find.text('Solicitudes de adopción'), findsOneWidget);
+
+      access = const AccountAccess(
+        permissions: {},
+        incompleteShelterId: 'repair-shelter',
+      );
+      _resume(tester);
+      await tester.pumpAndSettle();
+      const overview = '${AppRoutes.home}/${AppRoutes.shelter}';
+      expect(_path(router), overview);
+      expect(router.routeInformationProvider.value.uri.queryParameters, {
+        AppRoutes.shelterRegistrationId: 'repair-shelter',
+      });
+      expect(find.text('Registra tu refugio'), findsOneWidget);
+      expect(find.bySemanticsLabel('Perros'), findsNothing);
+      for (final path in [
+        '${AppRoutes.shelterDogs}/${AppRoutes.shelterAddDog}',
+        '${AppRoutes.shelterRequests}/an-adoption',
+      ]) {
+        router.go(path);
+        await tester.pumpAndSettle();
+        expect(_path(router), overview);
+      }
+
+      access = _representative;
+      _resume(tester);
+      await tester.pumpAndSettle();
+      router.go(AppRoutes.shelterRequests);
+      await tester.pumpAndSettle();
+      expect(find.text('Solicitudes de adopción'), findsOneWidget);
+      expect(find.bySemanticsLabel('Perros'), findsOneWidget);
+    },
+  );
 
   testWidgets('initial access stays closed and a failed check can be retried', (
     tester,

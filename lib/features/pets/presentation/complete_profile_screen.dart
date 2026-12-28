@@ -18,17 +18,15 @@ import 'bolivian_cellphone_formatter.dart';
 import 'cubit/complete_profile_cubit.dart';
 
 class CompleteProfileScreen extends StatelessWidget {
-  const CompleteProfileScreen({super.key, required String this.petId})
-    : _onShelterContinue = null;
+  const CompleteProfileScreen({super.key, required String this.petId}) : shelterId = null, _onShelterContinue = null;
 
-  const CompleteProfileScreen.shelter({
-    super.key,
-    required VoidCallback onContinue,
-  }) : petId = null,
-       _onShelterContinue = onContinue;
+  const CompleteProfileScreen.shelter({super.key, required this.shelterId, required VoidCallback onContinue})
+    : petId = null,
+      _onShelterContinue = onContinue;
 
   final VoidCallback? _onShelterContinue;
   final String? petId;
+  final String? shelterId;
 
   static String? _accountId(SessionCubit cubit) => switch (cubit.state) {
     SessionSignedIn(:final account, signingOut: false) => account.id,
@@ -40,23 +38,17 @@ class CompleteProfileScreen extends StatelessWidget {
     final accountId = context.select(_accountId);
     if (accountId == null) return const SizedBox.shrink();
 
-    final scope = (accountId: accountId, petId: petId);
+    final scope = (accountId: accountId, petId: petId, shelterId: shelterId);
     return BlocProvider(
       key: ValueKey(scope),
       create: (_) => getIt<CompleteProfileCubit>(param1: scope)..load(),
-      child: _CompleteProfilePage(
-        scope: scope,
-        onShelterContinue: _onShelterContinue,
-      ),
+      child: _CompleteProfilePage(scope: scope, onShelterContinue: _onShelterContinue),
     );
   }
 }
 
 class _CompleteProfilePage extends StatelessWidget {
-  const _CompleteProfilePage({
-    required this.scope,
-    required this.onShelterContinue,
-  });
+  const _CompleteProfilePage({required this.scope, required this.onShelterContinue});
 
   final CompleteProfileScope scope;
   final VoidCallback? onShelterContinue;
@@ -64,8 +56,7 @@ class _CompleteProfilePage extends StatelessWidget {
   void _onSaved(BuildContext context, CompleteProfileState state) {
     if (state is! CompleteProfileReady ||
         state.status != ProfileSaveStatus.saved ||
-        CompleteProfileScreen._accountId(context.read<SessionCubit>()) !=
-            scope.accountId) {
+        CompleteProfileScreen._accountId(context.read<SessionCubit>()) != scope.accountId) {
       return;
     }
 
@@ -80,30 +71,22 @@ class _CompleteProfilePage extends StatelessWidget {
     }
   }
 
-  Widget _buildContent(BuildContext context, CompleteProfileState state) =>
-      switch (state) {
-        CompleteProfileLoading() => const Center(
-          child: CircularProgressIndicator(
-            semanticsLabel: 'Cargando tus datos',
-          ),
-        ),
-        CompleteProfileLoadFailed() => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppDimens.space8,
-          children: [
-            const Text('No pudimos cargar tus datos.'),
-            OutlinedButton(
-              onPressed: context.read<CompleteProfileCubit>().load,
-              child: const Text('Reintentar'),
-            ),
-          ],
-        ),
-        CompleteProfileReady() => _ProfileForm(
-          profile: state.profile,
-          status: state.status,
-          isAdoption: scope.petId != null,
-        ),
-      };
+  Widget _buildContent(BuildContext context, CompleteProfileState state) => switch (state) {
+    CompleteProfileLoading() => const Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando tus datos')),
+    CompleteProfileLoadFailed() => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppDimens.space8,
+      children: [
+        const Text('No pudimos cargar tus datos.'),
+        OutlinedButton(onPressed: context.read<CompleteProfileCubit>().load, child: const Text('Reintentar')),
+      ],
+    ),
+    CompleteProfileReady() => _ProfileForm(
+      profile: state.profile,
+      status: state.status,
+      isAdoption: scope.petId != null,
+    ),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -115,18 +98,12 @@ class _CompleteProfilePage extends StatelessWidget {
         backgroundColor: theme.scaffoldBackgroundColor,
         scrolledUnderElevation: 0,
         centerTitle: true,
-        title: const FittedBox(
-          fit: BoxFit.scaleDown,
-          child: AppWordmark(fontSize: 20),
-        ),
+        title: const FittedBox(fit: BoxFit.scaleDown, child: AppWordmark(fontSize: 20)),
         leading: Padding(
           padding: const EdgeInsetsDirectional.only(start: AppDimens.space8),
           child: IconButton.filled(
             tooltip: 'Volver',
-            style: IconButton.styleFrom(
-              backgroundColor: scheme.surface,
-              foregroundColor: scheme.onSurface,
-            ),
+            style: IconButton.styleFrom(backgroundColor: scheme.surface, foregroundColor: scheme.onSurface),
             onPressed: () => context.pop(),
             icon: const BackButtonIcon(),
           ),
@@ -139,10 +116,7 @@ class _CompleteProfilePage extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimens.space24,
-                vertical: AppDimens.space32,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: AppDimens.space24, vertical: AppDimens.space32),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: AppDimens.space24,
@@ -154,25 +128,19 @@ class _CompleteProfilePage extends StatelessWidget {
                       Semantics(
                         header: true,
                         child: Text(
-                          'Completa tus datos',
-                          style: AppTextStyles.greeting.copyWith(
-                            fontSize: 40,
-                            color: scheme.onSurface,
-                          ),
+                          scope.petId == null ? 'Datos de contacto' : 'Completa tus datos',
+                          style: AppTextStyles.greeting.copyWith(fontSize: 40, color: scheme.onSurface),
                         ),
                       ),
                       Text(
                         scope.petId != null
                             ? 'Ingresa la información para estar más cerca de tu huellita.'
-                            : 'Completa tus datos como representante del refugio.',
+                            : 'Ingresa los datos de contacto de la cuenta del refugio.',
                         style: theme.textTheme.titleMedium,
                       ),
                     ],
                   ),
-                  BlocConsumer<CompleteProfileCubit, CompleteProfileState>(
-                    listener: _onSaved,
-                    builder: _buildContent,
-                  ),
+                  BlocConsumer<CompleteProfileCubit, CompleteProfileState>(listener: _onSaved, builder: _buildContent),
                 ],
               ),
             ),
@@ -183,21 +151,10 @@ class _CompleteProfilePage extends StatelessWidget {
   }
 }
 
-enum _ProfileField {
-  firstName,
-  firstSurname,
-  secondSurname,
-  phone,
-  address,
-  city,
-}
+enum _ProfileField { firstName, firstSurname, secondSurname, phone, address, city }
 
 class _ProfileForm extends StatefulWidget {
-  const _ProfileForm({
-    required this.profile,
-    required this.status,
-    required this.isAdoption,
-  });
+  const _ProfileForm({required this.profile, required this.status, required this.isAdoption});
 
   final PersonalProfile profile;
   final ProfileSaveStatus status;
@@ -226,9 +183,7 @@ class _ProfileFormState extends State<_ProfileForm> {
     _birthDate = profile.birthDate;
     _department = profile.department;
     final phone = profile.phone;
-    final bolivianPhone = phone == null
-        ? null
-        : BolivianCellphoneFormatter.toInternational(phone);
+    final bolivianPhone = phone == null ? null : BolivianCellphoneFormatter.toInternational(phone);
     _legacyPhone = bolivianPhone == null ? phone : null;
     final values = {
       _ProfileField.firstName: profile.firstName,
@@ -237,12 +192,9 @@ class _ProfileFormState extends State<_ProfileForm> {
       _ProfileField.phone: bolivianPhone == null
           ? phone
           : BolivianCellphoneFormatter.formatDigits(bolivianPhone.substring(4)),
-      _ProfileField.address: profile.address,
-      _ProfileField.city: profile.city,
+      if (widget.isAdoption) ...{_ProfileField.address: profile.address, _ProfileField.city: profile.city},
     };
-    _controllers = values.map(
-      (field, text) => MapEntry(field, TextEditingController(text: text)),
-    );
+    _controllers = values.map((field, text) => MapEntry(field, TextEditingController(text: text)));
   }
 
   @override
@@ -267,8 +219,7 @@ class _ProfileFormState extends State<_ProfileForm> {
     return trimmed == null || trimmed.isEmpty ? null : trimmed;
   }
 
-  static String? _requiredText(String? value) =>
-      _optionalText(value) == null ? 'Completa este campo.' : null;
+  static String? _requiredText(String? value) => _optionalText(value) == null ? 'Completa este campo.' : null;
 
   String? _validatePhone(String? value) {
     if (_keepingLegacyPhone) return null;
@@ -279,21 +230,16 @@ class _ProfileFormState extends State<_ProfileForm> {
   }
 
   String? _validateCity(String? value) =>
-      _department != null && _optionalText(value) == null
-      ? 'Ingresa la ciudad o deja ambos campos vacíos.'
-      : null;
+      _department != null && _optionalText(value) == null ? 'Ingresa la ciudad o deja ambos campos vacíos.' : null;
 
-  String? _validateDepartment(BolivianDepartment? value) =>
-      value == null && _text(_ProfileField.city).isNotEmpty
+  String? _validateDepartment(BolivianDepartment? value) => value == null && _text(_ProfileField.city).isNotEmpty
       ? 'Selecciona el departamento o deja ambos campos vacíos.'
       : null;
 
   void _togglePhoneReplacement() {
     setState(() {
       _replacingPhone = !_replacingPhone;
-      _controllers[_ProfileField.phone]!.text = _replacingPhone
-          ? ''
-          : _legacyPhone!;
+      _controllers[_ProfileField.phone]!.text = _replacingPhone ? '' : _legacyPhone!;
     });
   }
 
@@ -309,13 +255,11 @@ class _ProfileFormState extends State<_ProfileForm> {
         secondSurname: _optionalText(_text(_ProfileField.secondSurname)),
         phone: _keepingLegacyPhone
             ? _legacyPhone
-            : BolivianCellphoneFormatter.toInternational(
-                _text(_ProfileField.phone),
-              ),
+            : BolivianCellphoneFormatter.toInternational(_text(_ProfileField.phone)),
         birthDate: _birthDate,
-        address: _text(_ProfileField.address),
-        city: _optionalText(_text(_ProfileField.city)),
-        department: _department,
+        address: widget.isAdoption ? _text(_ProfileField.address) : null,
+        city: widget.isAdoption ? _optionalText(_text(_ProfileField.city)) : null,
+        department: widget.isAdoption ? _department : null,
       ),
       homeVisitConsented: _homeVisitConsented,
     );
@@ -341,9 +285,7 @@ class _ProfileFormState extends State<_ProfileForm> {
       hintText: hint,
       prefixIcon: icon == null ? null : Icon(icon),
       prefixText: prefix,
-      floatingLabelBehavior: prefix == null
-          ? null
-          : FloatingLabelBehavior.always,
+      floatingLabelBehavior: prefix == null ? null : FloatingLabelBehavior.always,
       errorMaxLines: 3,
     ),
     keyboardType: keyboardType,
@@ -354,14 +296,12 @@ class _ProfileFormState extends State<_ProfileForm> {
   Widget _buildPhoneField() => _field(
     _ProfileField.phone,
     'Número celular',
-    hint: _keepingLegacyPhone ? null : '712-34567',
+    hint: _keepingLegacyPhone ? null : 'XXX-XXXX',
     prefix: _keepingLegacyPhone ? null : BolivianCellphoneFormatter.prefix,
     icon: Icons.phone_android_rounded,
     keyboardType: TextInputType.phone,
     readOnly: _keepingLegacyPhone,
-    inputFormatters: _keepingLegacyPhone
-        ? null
-        : const [BolivianCellphoneFormatter()],
+    inputFormatters: _keepingLegacyPhone ? null : const [BolivianCellphoneFormatter()],
     validator: _validatePhone,
   );
 
@@ -374,9 +314,7 @@ class _ProfileFormState extends State<_ProfileForm> {
       lastDate: DateUtils.dateOnly(DateTime.now()),
       initialDatePickerMode: DatePickerMode.year,
       enabled: !_saving,
-      onChanged: (date) => setState(
-        () => _birthDate = DateTime.utc(date.year, date.month, date.day),
-      ),
+      onChanged: (date) => setState(() => _birthDate = DateTime.utc(date.year, date.month, date.day)),
       validator: (value) => value == null ? 'Completa este campo.' : null,
     );
   }
@@ -391,16 +329,14 @@ class _ProfileFormState extends State<_ProfileForm> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final legalStyle = TextStyle(
-      color: theme.brightness == Brightness.dark
-          ? theme.colorScheme.primary
-          : AppColors.favoritesBlue,
+      color: theme.brightness == Brightness.dark ? theme.colorScheme.primary : AppColors.favoritesBlue,
       decoration: TextDecoration.underline,
       fontWeight: FontWeight.w700,
     );
     final error = switch (widget.status) {
-      ProfileSaveStatus.profileFailed =>
-        'No pudimos guardar tus datos. Inténtalo de nuevo.',
-      ProfileSaveStatus.adoptionFailed => 'Guardamos tus datos, pero no pudimos abrir tu solicitud. Inténtalo de nuevo.',
+      ProfileSaveStatus.profileFailed => 'No pudimos guardar tus datos. Inténtalo de nuevo.',
+      ProfileSaveStatus.adoptionFailed =>
+        'Guardamos tus datos, pero no pudimos abrir tu solicitud. Inténtalo de nuevo.',
       _ => null,
     };
 
@@ -436,40 +372,32 @@ class _ProfileFormState extends State<_ProfileForm> {
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(
                 onPressed: _saving ? null : _togglePhoneReplacement,
-                child: Text(
-                  _keepingLegacyPhone ? 'Cambiar número' : 'Cancelar cambio',
-                ),
+                child: Text(_keepingLegacyPhone ? 'Cambiar número' : 'Cancelar cambio'),
               ),
             ),
           _buildBirthDateField(),
-          _field(
-            _ProfileField.address,
-            'Dirección',
-            icon: Icons.location_on_rounded,
-            keyboardType: TextInputType.streetAddress,
-            capitalization: TextCapitalization.sentences,
-            validator: _requiredText,
-          ),
-          _buildDepartmentField(),
-          _field(
-            _ProfileField.city,
-            'Ciudad',
-            capitalization: TextCapitalization.words,
-            validator: _validateCity,
-          ),
-          if (widget.isAdoption)
+          if (widget.isAdoption) ...[
+            _field(
+              _ProfileField.address,
+              'Dirección',
+              icon: Icons.location_on_rounded,
+              keyboardType: TextInputType.streetAddress,
+              capitalization: TextCapitalization.sentences,
+              validator: _requiredText,
+            ),
+            _buildDepartmentField(),
+            _field(_ProfileField.city, 'Ciudad', capitalization: TextCapitalization.words, validator: _validateCity),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
               value: _homeVisitConsented,
-              onChanged: _saving
-                  ? null
-                  : (value) => setState(() => _homeVisitConsented = value!),
+              onChanged: _saving ? null : (value) => setState(() => _homeVisitConsented = value!),
               title: const Text(
                 'Estoy de acuerdo con que el refugio visite mi domicilio '
                 'para confirmar mi información.',
               ),
             ),
+          ],
           Text.rich(
             TextSpan(
               text: 'Acepto la ',
@@ -485,17 +413,13 @@ class _ProfileFormState extends State<_ProfileForm> {
           if (error != null)
             Semantics(
               liveRegion: true,
-              child: Text(
-                error,
-                style: TextStyle(color: theme.colorScheme.error),
-              ),
+              child: Text(error, style: TextStyle(color: theme.colorScheme.error)),
             ),
           FilledButton(
             onPressed: _saving ? null : _submit,
             child: Text(switch (widget.status) {
               ProfileSaveStatus.saving => 'Guardando…',
-              ProfileSaveStatus.profileFailed ||
-              ProfileSaveStatus.adoptionFailed => 'Reintentar',
+              ProfileSaveStatus.profileFailed || ProfileSaveStatus.adoptionFailed => 'Reintentar',
               _ => 'Guardar',
             }),
           ),

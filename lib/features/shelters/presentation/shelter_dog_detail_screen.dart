@@ -20,11 +20,13 @@ class ShelterDogDetailPreview {
     required this.accountId,
     required this.pet,
     required this.shelterName,
+    this.shelterIdentityVerified = false,
   });
 
   final String accountId;
   final ShelterInventoryPet pet;
   final String shelterName;
+  final bool shelterIdentityVerified;
 }
 
 class ShelterDogDetailScreen extends StatelessWidget {
@@ -50,6 +52,7 @@ class ShelterDogDetailScreen extends StatelessWidget {
         accountId: accountId,
         pet: preview.pet,
         shelterName: preview.shelterName,
+        shelterIdentityVerified: preview.shelterIdentityVerified,
       );
     }
 
@@ -77,6 +80,7 @@ class _DogDetailLoader extends StatelessWidget {
             accountId: accountId,
             pet: pet,
             shelterName: inventory.shelterName,
+            shelterIdentityVerified: inventory.identityVerified,
           );
         }
       }
@@ -117,11 +121,13 @@ class _DogProfile extends StatelessWidget {
     required this.accountId,
     required this.pet,
     required this.shelterName,
+    this.shelterIdentityVerified = false,
   });
 
   final String accountId;
   final ShelterInventoryPet pet;
   final String shelterName;
+  final bool shelterIdentityVerified;
 
   static const _ageLabels = {
     ShelterPetAgeGroup.puppy: 'Cachorro',
@@ -259,6 +265,7 @@ class _DogProfile extends StatelessWidget {
     return PetDetailView(
       name: pet.name,
       shelterName: shelterName,
+      shelterIdentityVerified: shelterIdentityVerified,
       cover: ShelterPetCover(
         accountId: accountId,
         photo: pet.coverPhoto,

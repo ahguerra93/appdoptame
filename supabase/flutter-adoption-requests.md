@@ -2,6 +2,29 @@
 
 Both read paths are deployed in `appdoptame_dev`. Use the existing Supabase client with the signed-in user's session. Shelter staff read incoming applications through an RPC, and adopters read their own applications through the Data API.
 
+## Request lists with pet cover photos
+
+The deployed `list-adoption-requests` Edge Function returns the same request information with each pet's name and signed cover photo. It accepts `scope: 'adopter'` or `'shelter'`. Shelter scope also requires the representative's approved `shelter_id`.
+
+```dart
+final response = await client.functions.invoke(
+  'list-adoption-requests',
+  body: {
+    'scope': 'shelter',
+    'shelter_id': shelterId,
+    'statuses': ['awaiting_verification', 'pending', 'in_progress'],
+    'page': 0,
+    'page_size': 20,
+  },
+);
+```
+
+For the adopter list, pass `scope: 'adopter'` and omit `shelter_id`. For a detail, add `request_id`. Omit `statuses` to include every status, or pass a non-empty list from `awaiting_verification`, `pending`, `in_progress`, `completed`, `rejected`, `cancelled`, and `closed_unavailable`. For the shelter's trial list use `['in_progress']`, and for past requests use `['completed', 'rejected', 'cancelled', 'closed_unavailable']`.
+
+The response has `requests`, `page`, `page_size`, and `has_more`. Each request includes `pet: {id, name, cover_photo}`. The cover contains `url` and `expires_at` and expires after 15 minutes. The pet or cover can be null. Show a placeholder and refresh the page when URLs expire. Shelter rows use `request_id` and retain the current RPC's applicant fields. Adopter rows use `id` and include rejection details. Scope requests to the signed-in account, discard stale responses after account changes, and keep identity documents in the separate verification flow.
+
+The existing direct queries below document the underlying access rules and remain available to current Flutter callers. Update the two adoption repositories to use this endpoint when wiring photos into the lists and details.
+
 ## Shelter view
 
 Resolve the approved shelter ID through `findApprovedShelter` in the shelter data layer. Reuse the same shelter selection as the inventory. If the account has no approved shelter, show the existing approval or access screen. With an approved shelter selected, an empty response means there are no matching requests.

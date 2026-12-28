@@ -11,7 +11,9 @@ import '../domain/shelter_registration_readiness.dart';
 import 'cubit/shelter_registration_readiness_cubit.dart';
 
 class ShelterOverviewScreen extends StatelessWidget {
-  const ShelterOverviewScreen({super.key});
+  const ShelterOverviewScreen({super.key, this.shelterId});
+
+  final String? shelterId;
 
   @override
   Widget build(BuildContext context) {
@@ -24,15 +26,17 @@ class ShelterOverviewScreen extends StatelessWidget {
     if (accountId == null) return const SizedBox.shrink();
 
     return BlocProvider(
-      key: ValueKey(accountId),
+      key: ValueKey((accountId, shelterId)),
       create: (_) => getIt<ShelterRegistrationReadinessCubit>(),
-      child: const _ShelterOverview(),
+      child: _ShelterOverview(shelterId: shelterId),
     );
   }
 }
 
 class _ShelterOverview extends StatefulWidget {
-  const _ShelterOverview();
+  const _ShelterOverview({required this.shelterId});
+
+  final String? shelterId;
 
   @override
   State<_ShelterOverview> createState() => _ShelterOverviewState();
@@ -54,14 +58,17 @@ class _ShelterOverviewState extends State<_ShelterOverview> {
   }
 
   void _loadReadiness() {
-    context.read<ShelterRegistrationReadinessCubit>().load();
+    context.read<ShelterRegistrationReadinessCubit>().load(
+      shelterId: widget.shelterId,
+    );
   }
 
   void _continueRegistration(int? nextStep, String? shelterId) {
     final route = switch (nextStep) {
-      0 => AppRoutes.shelterProfileName,
-      1 => AppRoutes.shelterDataName,
-      2 => AppRoutes.shelterVerificationName,
+      0 => AppRoutes.shelterDataName,
+      1 => AppRoutes.shelterPhotosName,
+      2 => AppRoutes.shelterProfileName,
+      3 => AppRoutes.shelterApprovalName,
       _ => null,
     };
     if (route == null) {
@@ -69,62 +76,25 @@ class _ShelterOverviewState extends State<_ShelterOverview> {
     } else {
       context.pushNamed(
         route,
-        queryParameters: {
-          if (nextStep == 2 && shelterId != null)
-            AppRoutes.shelterRegistrationId: shelterId,
-        },
+        queryParameters: {AppRoutes.shelterRegistrationId: ?shelterId},
       );
     }
   }
 
   int? _firstIncompleteStep(ShelterRegistrationReadiness readiness) {
-    if (!readiness.profileCompleted) return 0;
-    if (!readiness.shelterDataCompleted || !readiness.shelterPhotosCompleted) {
-      return 1;
-    }
-    if (!readiness.identityVerified) return 2;
+    if (readiness.shelterStatus == ShelterRegistrationStatus.rejected) return 0;
+    if (!readiness.shelterDataCompleted) return 0;
+    if (!readiness.shelterPhotosCompleted) return 1;
+    if (!readiness.profileCompleted) return 2;
     return null;
-  }
-
-  int? _currentStep(ShelterRegistrationReadiness readiness, int? nextStep) {
-    if (readiness.shelterStatus
-        case ShelterRegistrationStatus.approved ||
-            ShelterRegistrationStatus.rejected) {
-      return null;
-    }
-    return nextStep ?? (readiness.readyForReview ? 3 : null);
-  }
-
-  String _approvalLabel(ShelterRegistrationReadiness readiness) =>
-      switch (readiness.shelterStatus) {
-        ShelterRegistrationStatus.approved => 'Refugio aprobado',
-        ShelterRegistrationStatus.rejected => 'Solicitud rechazada',
-        _ when readiness.readyForReview => 'En espera de aprobación',
-        _ => 'Espera la aprobación',
-      };
-
-  void _showPendingReview(
-    BuildContext context,
-    ShelterRegistrationReadinessState state,
-  ) {
-    if (state case ShelterRegistrationReadinessLoaded(:final readiness)
-        when _isCurrent && readiness.identityUnderReview) {
-      context.pushReplacementNamed(
-        AppRoutes.shelterApprovalName,
-        queryParameters: {
-          AppRoutes.shelterRegistrationId: ?readiness.shelterId,
-        },
-      );
-    }
   }
 
   @override
   Widget build(BuildContext context) =>
-      BlocConsumer<
+      BlocBuilder<
         ShelterRegistrationReadinessCubit,
         ShelterRegistrationReadinessState
       >(
-        listener: _showPendingReview,
         builder: (context, state) => switch (state) {
           ShelterRegistrationReadinessLoading() => _overview(
             checklistPlaceholder: const Column(
@@ -149,24 +119,36 @@ class _ShelterOverviewState extends State<_ShelterOverview> {
       );
 
   Widget _loadedOverview(ShelterRegistrationReadiness readiness) {
+    if (readiness.registrationComplete) {
+      return _overview(
+        steps: const ['Tu refugio está activo'],
+        completedStepIndexes: const {0},
+        actionLabel: 'Ver estado',
+        onStart: () => _continueRegistration(3, readiness.shelterId),
+      );
+    }
     final nextStep = _firstIncompleteStep(readiness);
     return _overview(
-      approvalLabel: _approvalLabel(readiness),
-      currentStepIndex: _currentStep(readiness, nextStep),
+      finalStep: readiness.shelterStatus == ShelterRegistrationStatus.rejected
+          ? 'Solicitud rechazada'
+          : 'Completa el registro',
+      currentStepIndex:
+          readiness.shelterStatus == ShelterRegistrationStatus.rejected
+          ? null
+          : nextStep,
       completedStepIndexes: {
-        if (readiness.profileCompleted) 0,
-        if (readiness.shelterDataCompleted && readiness.shelterPhotosCompleted)
-          1,
-        if (readiness.identityVerified) 2,
-        if (readiness.shelterStatus == ShelterRegistrationStatus.approved) 3,
+        if (readiness.shelterDataCompleted) 0,
+        if (readiness.shelterPhotosCompleted) 1,
+        if (readiness.profileCompleted) 2,
       },
-      actionLabel: readiness.profileCompleted ? 'Continuar' : 'Comenzar',
+      actionLabel: readiness.shelterDataCompleted ? 'Continuar' : 'Comenzar',
       onStart: () => _continueRegistration(nextStep, readiness.shelterId),
     );
   }
 
   Widget _overview({
-    String approvalLabel = 'Espera la aprobación',
+    String finalStep = 'Completa el registro',
+    List<String>? steps,
     int? currentStepIndex,
     Set<int> completedStepIndexes = const {},
     Widget? checklistPlaceholder,
@@ -175,12 +157,14 @@ class _ShelterOverviewState extends State<_ShelterOverview> {
   }) => OnboardingOverviewScreen(
     title: 'Registra tu refugio',
     description: 'Sigue estos pasos para registrar tu refugio en Appdóptame.',
-    steps: [
-      'Completa tu perfil',
-      'Completa los datos y fotos del refugio',
-      'Verifica tu identidad',
-      approvalLabel,
-    ],
+    steps:
+        steps ??
+        [
+          'Completa los datos del refugio',
+          'Agrega fotos del refugio',
+          'Datos de contacto',
+          finalStep,
+        ],
     currentStepIndex: currentStepIndex,
     completedStepIndexes: completedStepIndexes,
     checklistPlaceholder: checklistPlaceholder,

@@ -75,7 +75,8 @@ final class ShelterIdentityCubit extends Cubit<ShelterIdentityState> {
       final shelterId = readiness.shelterId;
       if (shelterId == null ||
           (_shelterId != null && _shelterId != shelterId) ||
-          readiness.shelterStatus != ShelterRegistrationStatus.pending) {
+          (readiness.shelterStatus != ShelterRegistrationStatus.pending &&
+              readiness.shelterStatus != ShelterRegistrationStatus.approved)) {
         _emit(ShelterIdentityPhase.unavailable);
         return;
       }

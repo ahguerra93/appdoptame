@@ -6,6 +6,7 @@ import '../domain/pet_attributes.dart';
 import '../domain/pet_catalog.dart';
 import '../domain/pet_catalog_filters.dart';
 import '../domain/pet_catalog_repository.dart';
+import 'adoption_request_readiness_response.dart';
 import 'catalog_pet_row.dart';
 import 'favorite_pet_row.dart';
 
@@ -264,12 +265,27 @@ final class SupabasePetCatalogRepository implements PetCatalogRepository {
     if (!_uuid.hasMatch(petId)) return null;
 
     try {
-      final row = await _client
+      final progress = await _client
+          .rpc('adoption_request_readiness', params: {'p_pet_id': petId})
+          .timeout(_timeout);
+      final adoption = AdoptionRequestReadinessResponse.fromResponse(progress)
+          .toEntity();
+      const fields =
+          '*,viewer_favorites:favorites!favorites_pet_id_fkey(pet_id)';
+      var row = await _client
           .from('available_pets')
-          .select('*,viewer_favorites:favorites!favorites_pet_id_fkey(pet_id)')
+          .select(fields)
           .eq('id', petId)
           .maybeSingle()
           .timeout(_timeout);
+      if (row == null && adoption.requestStatus?.isActive == true) {
+        row = await _client
+            .from('pets')
+            .select(fields)
+            .eq('id', petId)
+            .maybeSingle()
+            .timeout(_timeout);
+      }
       if (row == null) return null;
 
       final favorites = row['viewer_favorites'];
@@ -280,12 +296,14 @@ final class SupabasePetCatalogRepository implements PetCatalogRepository {
         ...row,
         'is_favorite': favorites.isNotEmpty,
       }).toEntity();
-      final shelterName = await _loadShelterName(pet.shelterId);
+      final shelter = await _loadShelter(pet.shelterId);
       final gallery = await _loadGallery(pet.id);
       return CatalogPetProfile(
         pet: pet,
-        shelterName: shelterName,
+        shelterName: shelter?.name,
+        shelterIdentityVerified: shelter?.identityVerified ?? false,
         gallery: gallery,
+        adoption: adoption.requestId == null ? null : adoption,
       );
     } on PostgrestException catch (error) {
       throw switch (error.code) {
@@ -297,14 +315,19 @@ final class SupabasePetCatalogRepository implements PetCatalogRepository {
     }
   }
 
-  Future<String?> _loadShelterName(String shelterId) async {
+  Future<({String name, bool identityVerified})?> _loadShelter(
+    String shelterId,
+  ) async {
     final shelter = await _client
         .rpc<PostgrestList>('list_approved_shelters')
         .eq('id', shelterId)
         .maybeSingle()
         .timeout(_timeout);
     return switch (shelter) {
-      {'name': final String name} when name.trim().isNotEmpty => name.trim(),
+      {'name': final String name} when name.trim().isNotEmpty => (
+        name: name.trim(),
+        identityVerified: shelter['identity_verified'] == true,
+      ),
       _ => null,
     };
   }

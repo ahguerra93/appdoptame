@@ -1,10 +1,17 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../app_colors.dart';
-import '../../../app_text_styles.dart';
-import '../../../common/app_dimens.dart';
-import '../../../common/widgets/app_wordmark.dart';
+import '../../../common/widgets/identity_document_slot.dart';
+import '../../../common/widgets/onboarding_step_screen.dart';
+import '../../../config/routing/router.dart';
+import '../../../di/di.dart';
+import '../../auth/presentation/cubit/session_cubit.dart';
+import '../../shelters/presentation/pet_photo_picker.dart';
+import '../../shelters/presentation/shelter_photo_picker_button.dart';
+import '../domain/adoption_identity_verification.dart';
+import 'cubit/adoption_identity_cubit.dart';
 
 class IdVerificationScreen extends StatelessWidget {
   const IdVerificationScreen({
@@ -16,217 +23,181 @@ class IdVerificationScreen extends StatelessWidget {
   final String petId;
   final String requestId;
 
+  static String? _accountId(SessionCubit cubit) => switch (cubit.state) {
+    SessionSignedIn(:final account, signingOut: false) => account.id,
+    _ => null,
+  };
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final background = theme.brightness == Brightness.light
-        ? AppColors.favoritesBackground
-        : theme.scaffoldBackgroundColor;
+    final accountId = context.select(_accountId);
+    if (accountId == null) return const SizedBox.shrink();
 
-    return Scaffold(
-      backgroundColor: background,
-      appBar: AppBar(
-        backgroundColor: background,
-        scrolledUnderElevation: 0,
-        centerTitle: true,
-        toolbarHeight: 64,
-        leadingWidth: 64,
-        leading: Center(
-          child: IconButton.filled(
-            tooltip: 'Volver',
-            style: IconButton.styleFrom(
-              backgroundColor: scheme.surface,
-              foregroundColor: scheme.onSurface,
-            ),
-            onPressed: () => context.pop(),
-            icon: const BackButtonIcon(),
-          ),
-        ),
-        title: const FittedBox(
-          fit: BoxFit.scaleDown,
-          child: AppWordmark(fontSize: 20),
-        ),
-        actions: [
-          ExcludeSemantics(
-            child: Container(
-              width: 44,
-              height: 44,
-              margin: const EdgeInsetsDirectional.only(end: 10),
-              decoration: BoxDecoration(
-                color: scheme.surface,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.notifications, color: scheme.onSurface),
-            ),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                AppDimens.space16,
-                AppDimens.space32 + AppDimens.space16,
-                AppDimens.space16,
-                AppDimens.space32,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      'Sube tus documentos',
-                      style: AppTextStyles.greeting.copyWith(
-                        color: scheme.onSurface,
-                        fontSize: 34,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppDimens.space16),
-                  Text(
-                    'Sube o escanea tu identificación oficial y tu '
-                    'comprobante de domicilio (no mayor a 3 meses).',
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: AppDimens.space32 + AppDimens.space8),
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: AppDimens.space24,
-                    children: [
-                      _DocumentSection(
-                        icon: Icons.image_outlined,
-                        label: 'Foto con ID',
-                      ),
-                      _DocumentSection(
-                        icon: Icons.person_outline,
-                        label: 'Identificación oficial',
-                      ),
-                      _DocumentSection(
-                        icon: Icons.article_outlined,
-                        label: 'Comprobante de domicilio',
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppDimens.space32 + AppDimens.space24),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppDimens.space16,
-                    ),
-                    child: FilledButton(
-                      onPressed: null,
-                      child: const Text(
-                        'Continuar',
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+    final scope = (accountId: accountId, petId: petId, requestId: requestId);
+    return BlocProvider(
+      key: ValueKey(scope),
+      create: (_) => getIt<AdoptionIdentityCubit>(param1: scope)..load(),
+      child: _IdentityCapture(scope: scope, picker: getIt<PetPhotoPicker>()),
     );
   }
 }
 
-class _DocumentSection extends StatelessWidget {
-  const _DocumentSection({required this.icon, required this.label});
+class _IdentityCapture extends StatelessWidget {
+  const _IdentityCapture({required this.scope, required this.picker});
 
-  final IconData icon;
-  final String label;
+  final AdoptionIdentityScope scope;
+  final PetPhotoPicker picker;
+
+  bool _isCurrent(BuildContext context) =>
+      context.mounted &&
+      ModalRoute.isCurrentOf(context) == true &&
+      IdVerificationScreen._accountId(context.read<SessionCubit>()) ==
+          scope.accountId;
+
+  void _completeProfile(BuildContext context) {
+    if (!_isCurrent(context)) return;
+
+    context.goNamed(
+      AppRoutes.completeProfileName,
+      pathParameters: {AppRoutes.petId: scope.petId},
+    );
+  }
+
+  void _viewStatus(BuildContext context) {
+    if (!_isCurrent(context)) return;
+
+    context.goNamed(
+      AppRoutes.adoptionOverviewName,
+      pathParameters: {AppRoutes.petId: scope.petId},
+    );
+  }
+
+  void _onStateChanged(BuildContext context, AdoptionIdentityState state) {
+    if (state.phase == AdoptionIdentityPhase.submitted) _viewStatus(context);
+  }
+
+  Future<void> _pickPhoto(
+    BuildContext context,
+    AdoptionIdentityDocument document,
+  ) async {
+    if (!_isCurrent(context)) return;
+
+    final source = kDebugMode
+        ? await showShelterPhotoSources(context)
+        : PetPhotoSource.camera;
+    if (source == null || !context.mounted || !_isCurrent(context)) return;
+
+    await context.read<AdoptionIdentityCubit>().pick(document, () async {
+      final photos = await picker.pick(source, 1);
+      if (photos.isEmpty || !context.mounted || !_isCurrent(context)) {
+        return null;
+      }
+      return photos.first.jpeg;
+    });
+  }
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final labelColor = theme.brightness == Brightness.light
-        ? AppColors.favoritesBlue
-        : scheme.primary;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppDimens.space8,
-      children: [
-        Row(
-          spacing: AppDimens.space8,
-          children: [
-            Icon(icon, size: 20, color: scheme.onSurface),
-            Expanded(child: Text(label, style: theme.textTheme.titleMedium)),
-          ],
-        ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: scheme.surface,
-            borderRadius: BorderRadius.circular(AppDimens.radius12),
+  Widget build(BuildContext context) =>
+      BlocConsumer<AdoptionIdentityCubit, AdoptionIdentityState>(
+        listener: _onStateChanged,
+        builder: (context, state) => PopScope(
+          canPop: !state.busy,
+          child: OnboardingStepScreen(
+            title: 'Sube tus documentos',
+            description:
+                'Para verificar tu identidad, toma una selfie sosteniendo tu '
+                'identificación y una foto de tu identificación oficial.',
+            canGoBack: !state.busy,
+            children: _content(context, state),
           ),
-          child: CustomPaint(
-            foregroundPainter: _DashedBorder(color: scheme.primary),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimens.space16,
-                vertical: AppDimens.space8,
-              ),
-              child: Column(
-                spacing: AppDimens.space4,
-                children: [
-                  Icon(Icons.file_upload_outlined, color: scheme.primary),
-                  Text(
-                    'Subir archivo',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: labelColor,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            ),
+        ),
+      );
+
+  List<Widget> _content(BuildContext context, AdoptionIdentityState state) {
+    final cubit = context.read<AdoptionIdentityCubit>();
+    final reason = state.rejectionReason?.trim();
+    return switch (state.phase) {
+      AdoptionIdentityPhase.loading => const [
+        Center(
+          child: CircularProgressIndicator(
+            semanticsLabel: 'Cargando la verificación de identidad',
           ),
         ),
       ],
-    );
-  }
-}
-
-class _DashedBorder extends CustomPainter {
-  const _DashedBorder({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const strokeWidth = 2.0;
-    final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          (Offset.zero & size).deflate(strokeWidth / 2),
-          const Radius.circular(AppDimens.radius12 - strokeWidth / 2),
+      AdoptionIdentityPhase.loadFailed => [
+        const Text('No pudimos cargar la verificación de identidad.'),
+        FilledButton(onPressed: cubit.load, child: const Text('Reintentar')),
+      ],
+      AdoptionIdentityPhase.unavailable => const [
+        Text('Esta solicitud de adopción no está disponible.'),
+      ],
+      AdoptionIdentityPhase.profileIncomplete => [
+        const Text('Completa tus datos antes de verificar tu identidad.'),
+        FilledButton(
+          onPressed: () => _completeProfile(context),
+          child: const Text('Completa tus datos'),
         ),
-      );
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round;
-    final outline = path.computeMetrics().single;
-    final dashCount = (outline.length / 10).round().clamp(1, 999);
-    final step = outline.length / dashCount;
-    for (var index = 0; index < dashCount; index++) {
-      final start = index * step;
-      canvas.drawPath(
-        outline.extractPath(start + step * 0.2, start + step * 0.8),
-        paint,
-      );
-    }
+      ],
+      AdoptionIdentityPhase.correction => [
+        const Text('El refugio te pidió corregir tus documentos.'),
+        if (reason != null && reason.isNotEmpty) Text(reason),
+        FilledButton(
+          onPressed: cubit.correct,
+          child: const Text('Corregir documentos'),
+        ),
+      ],
+      AdoptionIdentityPhase.review ||
+      AdoptionIdentityPhase.status ||
+      AdoptionIdentityPhase.submitted => [
+        Text(
+          state.phase == AdoptionIdentityPhase.status
+              ? 'Consulta el estado de tu solicitud de adopción.'
+              : 'Recibimos tus documentos. Tu identidad está en revisión.',
+        ),
+        FilledButton(
+          onPressed: () => _viewStatus(context),
+          child: const Text('Ver estado'),
+        ),
+      ],
+      _ => [
+        for (final document in AdoptionIdentityDocument.values)
+          IdentityDocumentSlot(
+            label: switch (document) {
+              AdoptionIdentityDocument.photoWithId => 'Foto con ID',
+              AdoptionIdentityDocument.officialId => 'Identificación oficial',
+            },
+            uploadButtonKey: ValueKey(document),
+            saved: state.saved.contains(document),
+            selected: state.selected.contains(document),
+            onPick: state.canPick && !state.saved.contains(document)
+                ? () => _pickPhoto(context, document)
+                : null,
+          ),
+        if (state.phase == AdoptionIdentityPhase.pickFailed)
+          const Text(
+            'No pudimos preparar la foto. Elige otra e inténtalo de nuevo.',
+          ),
+        if (state.phase == AdoptionIdentityPhase.submitFailed)
+          const Text(
+            'No pudimos enviar tus documentos. Puedes reintentar el envío.',
+          ),
+        if (state.busy)
+          Center(
+            child: CircularProgressIndicator(
+              semanticsLabel: state.phase == AdoptionIdentityPhase.picking
+                  ? 'Preparando foto'
+                  : 'Enviando documentos',
+            ),
+          ),
+        FilledButton(
+          onPressed: state.canSubmit ? cubit.submit : null,
+          child: Text(
+            state.phase == AdoptionIdentityPhase.submitFailed
+                ? 'Reintentar'
+                : 'Continuar',
+          ),
+        ),
+      ],
+    };
   }
-
-  @override
-  bool shouldRepaint(covariant _DashedBorder oldDelegate) =>
-      color != oldDelegate.color;
 }

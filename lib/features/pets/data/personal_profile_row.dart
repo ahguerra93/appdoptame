@@ -88,14 +88,16 @@ abstract class PersonalProfileRow with _$PersonalProfileRow {
     department: parseBolivianDepartment(department),
   );
 
-  Map<String, String?> toUpdate() => {
+  Map<String, String?> toUpdate({bool includeLocation = true}) => {
     'first_name': firstName,
     'first_surname': firstSurname,
     'second_surname': secondSurname,
     'phone': phone,
     'birth_date': birthDate,
-    'address': address,
-    'city': city,
-    'department': department,
+    if (includeLocation) ...{
+      'address': address,
+      'city': city,
+      'department': department,
+    },
   };
 }

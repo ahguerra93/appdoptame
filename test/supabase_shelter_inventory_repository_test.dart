@@ -20,9 +20,9 @@ void main() {
         shelterLookups++;
         expect(request.method, 'GET');
         expect(request.url.queryParameters, {
-          'select': 'id,name',
+          'select': 'id,name,identity_verified',
           'representative_id': 'eq.rep-a',
-          'status': 'eq.approved',
+          'can_operate': 'eq.true',
           'limit': '1',
           'order': 'created_at.asc.nullslast,id.asc.nullslast',
         });

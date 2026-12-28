@@ -12,7 +12,7 @@ abstract interface class AdminShelterRepository {
 
   Future<void> approveIdentity(String verificationId);
 
-  Future<void> approve(String shelterId);
+  Future<void> rejectIdentity(String verificationId, String reason);
 }
 
 final class AdminShelterReviewConflict implements Exception {

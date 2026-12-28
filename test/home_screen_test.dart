@@ -14,7 +14,12 @@ import 'support/fake_auth.dart';
 import 'support/fake_pet_catalog.dart';
 
 const _shelters = [
-  ShelterDirectoryEntry(id: '1', name: 'Refugio Andino', city: 'La Paz'),
+  ShelterDirectoryEntry(
+    id: '1',
+    name: 'Refugio Andino',
+    city: 'La Paz',
+    identityVerified: true,
+  ),
   ShelterDirectoryEntry(id: '2', name: 'Refugio del Valle', city: 'Cochabamba'),
   ShelterDirectoryEntry(id: '3', name: 'Refugio Norte', city: 'El Alto'),
 ];
@@ -42,6 +47,7 @@ void main() {
       await tester.pump();
       expect(find.bySemanticsLabel('Cargando recién llegados'), findsOneWidget);
       expect(find.text(_shelters.first.name), findsOneWidget);
+      expect(find.bySemanticsLabel('Refugio verificado'), findsOneWidget);
 
       firstLoad.completeError(PetCatalogFailure.retryable);
       await tester.pumpAndSettle();

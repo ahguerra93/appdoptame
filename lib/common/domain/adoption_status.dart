@@ -5,5 +5,10 @@ enum AdoptionStatus {
   completed,
   rejected,
   cancelled,
-  closedUnavailable,
+  closedUnavailable;
+
+  bool get isActive => switch (this) {
+    awaitingVerification || pending || inProgress => true,
+    _ => false,
+  };
 }

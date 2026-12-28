@@ -46,8 +46,10 @@ class FakeShelterAdoptionRepository implements ShelterAdoptionRepository {
   @override
   Future<void> decide(
     String requestId,
-    ShelterAdoptionDecision decision,
-  ) async {
+    ShelterAdoptionDecision decision, {
+    String? reason,
+    bool identityRelated = false,
+  }) async {
     decisions.add((requestId, decision));
     if (onDecision case final decide?) await decide(requestId, decision);
     final adoption = adoptions[requestId]!;

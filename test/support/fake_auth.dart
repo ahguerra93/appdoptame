@@ -1,3 +1,5 @@
+import 'package:appdoptame/features/shelters/domain/shelter_info.dart';
+
 import 'dart:async';
 
 import 'package:appdoptame/app_theme.dart';
@@ -16,12 +18,17 @@ import 'package:appdoptame/features/auth/presentation/cubit/login_cubit.dart';
 import 'package:appdoptame/features/auth/presentation/cubit/registration_cubit.dart';
 import 'package:appdoptame/features/auth/presentation/cubit/session_cubit.dart';
 import 'package:appdoptame/features/pets/domain/adopter_adoption_repository.dart';
+import 'package:appdoptame/features/pets/domain/adoption_identity_verification.dart';
+import 'package:appdoptame/features/pets/domain/ensure_adoption_request.dart';
 import 'package:appdoptame/features/pets/domain/load_active_adoption_requests.dart';
+import 'package:appdoptame/features/pets/domain/load_adoption_request_readiness.dart';
 import 'package:appdoptame/features/pets/domain/personal_profile_use_cases.dart';
 import 'package:appdoptame/features/pets/domain/submit_adoption_request.dart';
 import 'package:appdoptame/features/pets/domain/pet_catalog_repository.dart';
 import 'package:appdoptame/features/pets/domain/pet_catalog_use_cases.dart';
 import 'package:appdoptame/features/pets/presentation/cubit/adopter_adoptions_cubit.dart';
+import 'package:appdoptame/features/pets/presentation/cubit/adoption_identity_cubit.dart';
+import 'package:appdoptame/features/pets/presentation/cubit/adoption_request_readiness_cubit.dart';
 import 'package:appdoptame/features/pets/presentation/cubit/catalog_pet_detail_cubit.dart';
 import 'package:appdoptame/features/pets/presentation/cubit/complete_profile_cubit.dart';
 import 'package:appdoptame/features/pets/presentation/cubit/favorite_pets_cubit.dart';
@@ -63,6 +70,7 @@ import 'package:go_router/go_router.dart';
 
 import 'fake_admin_shelters.dart';
 import 'fake_adopter_adoptions.dart';
+import 'fake_adoption_identity.dart';
 import 'fake_pet_catalog.dart';
 import 'fake_pet_creation.dart';
 import 'fake_personal_profile.dart';
@@ -115,6 +123,7 @@ class FakeAuthRepository implements AuthRepository {
   void registerFeatureCubits({
     AdminShelterRepository? adminShelterRepository,
     AdopterAdoptionRepository? adopterAdoptionRepository,
+    AdoptionIdentityRepository? adoptionIdentityRepository,
     PersonalProfileRepository? personalProfileRepository,
     PetCatalogRepository? catalogRepository,
     ShelterInventoryRepository? inventoryRepository,
@@ -138,7 +147,6 @@ class FakeAuthRepository implements AuthRepository {
           (shelterId, _) => AdminShelterDetailCubit(
             FindAdminShelterRequest(adminShelters),
             LoadAdminShelterPhotos(adminShelters),
-            ApproveAdminShelterRequest(adminShelters),
             shelterId,
           ),
         );
@@ -146,6 +154,7 @@ class FakeAuthRepository implements AuthRepository {
           (shelterId, _) => AdminIdentityReviewCubit(
             LoadAdminIdentityReview(adminShelters),
             ApproveAdminIdentity(adminShelters),
+            RejectAdminIdentity(adminShelters),
             shelterId,
           ),
         );
@@ -156,8 +165,37 @@ class FakeAuthRepository implements AuthRepository {
         );
         final adopterAdoptions =
             adopterAdoptionRepository ?? FakeAdopterAdoptionRepository();
+        locator.registerFactoryParam<
+          AdoptionRequestReadinessCubit,
+          AdoptionReadinessScope,
+          void
+        >(
+          (scope, _) => AdoptionRequestReadinessCubit(
+            EnsureAdoptionRequest(adopterAdoptions),
+            scope,
+          ),
+        );
+        final adoptionIdentity =
+            adoptionIdentityRepository ?? FakeAdoptionIdentityRepository();
+        locator.registerFactoryParam<
+          AdoptionIdentityCubit,
+          AdoptionIdentityScope,
+          void
+        >(
+          (scope, _) => AdoptionIdentityCubit(
+            scope,
+            LoadAdoptionRequestReadiness(adopterAdoptions),
+            VerifyAdoptionIdentity(adoptionIdentity),
+          ),
+        );
         final profiles =
             personalProfileRepository ?? FakePersonalProfileRepository();
+        final registrations =
+            shelterRegistrationRepository ??
+            FakeShelterRegistrationRepository();
+        locator.registerLazySingleton(
+          () => LoadPersonalProfile(profiles, EnsureProfile(this)),
+        );
         locator.registerFactoryParam<
           CompleteProfileCubit,
           CompleteProfileScope,
@@ -167,6 +205,7 @@ class FakeAuthRepository implements AuthRepository {
             LoadPersonalProfile(profiles, EnsureProfile(this)),
             SavePersonalProfile(profiles),
             SubmitAdoptionRequest(adopterAdoptions),
+            LoadShelterRegistrationPhone(registrations),
             scope,
           ),
         );
@@ -220,9 +259,9 @@ class FakeAuthRepository implements AuthRepository {
             ),
           ),
         );
-        final registrations =
-            shelterRegistrationRepository ??
-            FakeShelterRegistrationRepository();
+        locator.registerLazySingleton(
+          () => LoadShelterInfo(_FakeShelterInfo(registrations)),
+        );
         locator.registerFactory(
           () => ShelterRegistrationReadinessCubit(
             LoadShelterRegistrationReadiness(
@@ -242,13 +281,16 @@ class FakeAuthRepository implements AuthRepository {
             shelterId,
           ),
         );
-        locator.registerFactoryParam<ShelterDataCubit, String, void>(
-          (accountId, _) => ShelterDataCubit(
+        locator.registerFactoryParam<ShelterDataCubit, String, String?>(
+          (accountId, shelterId) => ShelterDataCubit(
             accountId,
             LoadShelterRegistration(registrations),
             SaveShelterRegistration(registrations),
             ManageShelterRegistrationPhotos(registrations),
-            LoadShelterRegistrationReadiness(registrations),
+            LoadShelterRegistrationReadiness(
+              readinessRepository ?? registrations,
+            ),
+            shelterId,
           ),
         );
         locator.registerFactoryParam<AddPetCubit, String, void>(
@@ -424,7 +466,10 @@ class FakeShelterRegistrationReadinessRepository
   final void Function(String?)? onLoad;
 
   @override
-  Future<ShelterRegistrationReadiness> load({String? shelterId}) {
+  Future<ShelterRegistrationReadiness> load({
+    String? shelterId,
+    bool managedOnly = false,
+  }) {
     onLoad?.call(shelterId);
     return loadReadiness();
   }
@@ -436,6 +481,7 @@ Future<GoRouter> pumpSignedInApp(
   FakeAuthRepository? auth,
   AdminShelterRepository? adminShelterRepository,
   AdopterAdoptionRepository? adopterAdoptionRepository,
+  AdoptionIdentityRepository? adoptionIdentityRepository,
   PersonalProfileRepository? personalProfileRepository,
   PetCatalogRepository? catalogRepository,
   ShelterInventoryRepository? inventoryRepository,
@@ -456,6 +502,7 @@ Future<GoRouter> pumpSignedInApp(
   repository.registerFeatureCubits(
     adminShelterRepository: adminShelterRepository,
     adopterAdoptionRepository: adopterAdoptionRepository,
+    adoptionIdentityRepository: adoptionIdentityRepository,
     personalProfileRepository: personalProfileRepository,
     catalogRepository: catalogRepository,
     inventoryRepository: inventoryRepository,
@@ -526,4 +573,21 @@ final class _EmptyShelterCover implements ShelterCoverRepository {
 
   @override
   Future<ShelterCover?> load(String representativeId) async => null;
+}
+
+class _FakeShelterInfo implements ShelterInfoRepository {
+  _FakeShelterInfo(this.registrations);
+  final FakeShelterRegistrationRepository registrations;
+  @override
+  Future<ShelterInfo?> load(String accountId) async {
+    final registration = await registrations.loadRegistration(accountId);
+    if (registration == null ||
+        registration.status != ShelterRegistrationStatus.approved) {
+      return null;
+    }
+    return (
+      registration: registration,
+      photos: await registrations.listPhotos(accountId, registration.id),
+    );
+  }
 }

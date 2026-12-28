@@ -11,13 +11,25 @@ final class LoadShelterRegistration {
   Future<
     ({ShelterRegistration? registration, List<ShelterRegistrationPhoto> photos})
   >
-  call(String accountId) async {
-    final registration = await _repository.loadRegistration(accountId);
+  call(String accountId, {String? shelterId}) async {
+    final registration = await _repository.loadRegistration(
+      accountId,
+      shelterId: shelterId,
+    );
     final photos = registration == null
         ? <ShelterRegistrationPhoto>[]
         : await _repository.listPhotos(accountId, registration.id);
     return (registration: registration, photos: photos);
   }
+}
+
+final class LoadShelterRegistrationPhone {
+  const LoadShelterRegistrationPhone(this._repository);
+
+  final ShelterRegistrationRepository _repository;
+
+  Future<String?> call(String accountId, String shelterId) =>
+      _repository.loadPhone(accountId, shelterId);
 }
 
 final class SaveShelterRegistration {

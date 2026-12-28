@@ -103,8 +103,8 @@ void main() {
   ) async {
     await open(tester);
     await _fillForm(tester);
-    await _choose<PetHousing>(tester, 'Vivienda', 'Departamento');
-    await _choose<PetHousing>(tester, 'Vivienda', 'Sin especificar');
+    await _tap(tester, find.text('Departamento'));
+    await _tap(tester, find.text('Departamento'));
     await _choose<PetEnergy>(tester, 'Nivel de energía', 'Baja');
     await _choose<bool>(tester, 'Esterilizado', 'No');
     await _choose<bool>(tester, 'Vacunas al día', 'Sí');
@@ -123,6 +123,32 @@ void main() {
     expect(backend.insertedDetails?.dewormed, isNull);
     expect(backend.insertedDetails?.goodWithOtherPets, isFalse);
     expect(backend.insertedDetails?.goodWithPeople, isTrue);
+  });
+
+  testWidgets('housing chips select independently and save both', (
+    tester,
+  ) async {
+    await open(tester);
+    await _fillForm(tester);
+    bool selected(String label) => tester
+        .widget<FilterChip>(find.widgetWithText(FilterChip, label))
+        .selected;
+
+    expect(selected('Casa'), isFalse);
+    expect(selected('Departamento'), isFalse);
+    await _tap(tester, find.text('Casa'));
+    expect(selected('Casa'), isTrue);
+    expect(selected('Departamento'), isFalse);
+    await _tap(tester, find.text('Departamento'));
+    expect(selected('Casa'), isTrue);
+    expect(selected('Departamento'), isTrue);
+    await _tap(tester, find.text('Casa'));
+    expect(selected('Casa'), isFalse);
+    expect(selected('Departamento'), isTrue);
+    await _tap(tester, find.text('Casa'));
+    await _selectPhotos(tester, 'Elegir de la galería');
+    await _tap(tester, find.text('Guardar'));
+    expect(backend.insertedDetails?.housing, PetHousing.both);
   });
 
   testWidgets('shows retry, locks the draft, and keeps it visible if closed', (

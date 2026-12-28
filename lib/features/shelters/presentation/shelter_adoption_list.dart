@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../common/app_dimens.dart';
 import '../domain/shelter_adoption.dart';
+import '../../auth/presentation/cubit/session_cubit.dart';
 import 'cubit/shelter_adoption_list_cubit.dart';
 import 'shelter_adoption_status_label.dart';
 import 'shelter_adoption_tile.dart';
@@ -95,7 +96,7 @@ class _ShelterAdoptionListState extends State<ShelterAdoptionList> {
               ),
             ),
             ShelterAdoptionListStatus.unavailable => _ListMessage(
-              message: 'No tienes un refugio aprobado.',
+              message: 'No tienes un refugio con el registro completo.',
               onRetry: _refresh,
             ),
             ShelterAdoptionListStatus.failed => _ListMessage(
@@ -129,6 +130,12 @@ class _ShelterAdoptionListState extends State<ShelterAdoptionList> {
         for (final adoption in state.adoptions)
           ShelterAdoptionTile(
             key: ValueKey(adoption.id),
+            accountId: switch (context.read<SessionCubit>().state) {
+              SessionSignedIn(:final account) => account.id,
+              _ => null,
+            },
+            coverPhotoUrl: adoption.coverPhotoUrl,
+            coverPhotoExpiresAt: adoption.coverPhotoExpiresAt,
             petName: adoption.petName.isEmpty
                 ? 'Perro no disponible'
                 : adoption.petName,

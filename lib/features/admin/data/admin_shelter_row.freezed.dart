@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AdminShelterRow {
 
- String get id; String get name; String get city; AdminShelterStatus get status; ShelterCover? get cover;
+ String get id; String get name; String get city; AdminShelterStatus get status; bool get identityVerified; RepresentativeVerificationStatus? get identityStatus; ShelterCover? get cover;
 /// Create a copy of AdminShelterRow
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $AdminShelterRowCopyWith<AdminShelterRow> get copyWith => _$AdminShelterRowCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as AdminShelterRow;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminShelterRow&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.city, _this.city) || other.city == _this.city)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.cover, _this.cover) || other.cover == _this.cover));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AdminShelterRow&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.city, _this.city) || other.city == _this.city)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.identityVerified, _this.identityVerified) || other.identityVerified == _this.identityVerified)&&(identical(other.identityStatus, _this.identityStatus) || other.identityStatus == _this.identityStatus)&&(identical(other.cover, _this.cover) || other.cover == _this.cover));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AdminShelterRow;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.city,_this.status,_this.cover);
+  return Object.hash(runtimeType,_this.id,_this.name,_this.city,_this.status,_this.identityVerified,_this.identityStatus,_this.cover);
 }
 
 @override
 String toString() {
   final _this = this as AdminShelterRow;
-  return 'AdminShelterRow(id: ${_this.id}, name: ${_this.name}, city: ${_this.city}, status: ${_this.status}, cover: ${_this.cover})';
+  return 'AdminShelterRow(id: ${_this.id}, name: ${_this.name}, city: ${_this.city}, status: ${_this.status}, identityVerified: ${_this.identityVerified}, identityStatus: ${_this.identityStatus}, cover: ${_this.cover})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $AdminShelterRowCopyWith<$Res>  {
   factory $AdminShelterRowCopyWith(AdminShelterRow value, $Res Function(AdminShelterRow) _then) = _$AdminShelterRowCopyWithImpl;
 @useResult
 $Res call({
- String id, String name, String city, AdminShelterStatus status, ShelterCover? cover
+ String id, String name, String city, AdminShelterStatus status, bool identityVerified, RepresentativeVerificationStatus? identityStatus, ShelterCover? cover
 });
 
 
@@ -68,13 +68,15 @@ class _$AdminShelterRowCopyWithImpl<$Res>
 
 /// Create a copy of AdminShelterRow
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? city = null,Object? status = null,Object? cover = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? city = null,Object? status = null,Object? identityVerified = null,Object? identityStatus = freezed,Object? cover = freezed,}) {
   return _then(AdminShelterRow(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,city: null == city ? _self.city : city // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as AdminShelterStatus,cover: freezed == cover ? _self.cover : cover // ignore: cast_nullable_to_non_nullable
+as AdminShelterStatus,identityVerified: null == identityVerified ? _self.identityVerified : identityVerified // ignore: cast_nullable_to_non_nullable
+as bool,identityStatus: freezed == identityStatus ? _self.identityStatus : identityStatus // ignore: cast_nullable_to_non_nullable
+as RepresentativeVerificationStatus?,cover: freezed == cover ? _self.cover : cover // ignore: cast_nullable_to_non_nullable
 as ShelterCover?,
   ));
 }
@@ -172,10 +174,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  String city,  AdminShelterStatus status,  ShelterCover? cover)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  String city,  AdminShelterStatus status,  bool identityVerified,  RepresentativeVerificationStatus? identityStatus,  ShelterCover? cover)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AdminShelterRow() when $default != null:
-return $default(_that.id,_that.name,_that.city,_that.status,_that.cover);case _:
+return $default(_that.id,_that.name,_that.city,_that.status,_that.identityVerified,_that.identityStatus,_that.cover);case _:
   return orElse();
 
 }
@@ -193,10 +195,10 @@ return $default(_that.id,_that.name,_that.city,_that.status,_that.cover);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  String city,  AdminShelterStatus status,  ShelterCover? cover)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  String city,  AdminShelterStatus status,  bool identityVerified,  RepresentativeVerificationStatus? identityStatus,  ShelterCover? cover)  $default,) {final _that = this;
 switch (_that) {
 case _AdminShelterRow():
-return $default(_that.id,_that.name,_that.city,_that.status,_that.cover);case _:
+return $default(_that.id,_that.name,_that.city,_that.status,_that.identityVerified,_that.identityStatus,_that.cover);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -213,10 +215,10 @@ return $default(_that.id,_that.name,_that.city,_that.status,_that.cover);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  String city,  AdminShelterStatus status,  ShelterCover? cover)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  String city,  AdminShelterStatus status,  bool identityVerified,  RepresentativeVerificationStatus? identityStatus,  ShelterCover? cover)?  $default,) {final _that = this;
 switch (_that) {
 case _AdminShelterRow() when $default != null:
-return $default(_that.id,_that.name,_that.city,_that.status,_that.cover);case _:
+return $default(_that.id,_that.name,_that.city,_that.status,_that.identityVerified,_that.identityStatus,_that.cover);case _:
   return null;
 
 }
@@ -228,13 +230,15 @@ return $default(_that.id,_that.name,_that.city,_that.status,_that.cover);case _:
 
 
 class _AdminShelterRow extends AdminShelterRow {
-  const _AdminShelterRow({required this.id, required this.name, required this.city, required this.status, this.cover}): super._();
+  const _AdminShelterRow({required this.id, required this.name, required this.city, required this.status, this.identityVerified = false, this.identityStatus, this.cover}): super._();
   
 
 @override final  String id;
 @override final  String name;
 @override final  String city;
 @override final  AdminShelterStatus status;
+@override@JsonKey() final  bool identityVerified;
+@override final  RepresentativeVerificationStatus? identityStatus;
 @override final  ShelterCover? cover;
 
 /// Create a copy of AdminShelterRow
@@ -247,18 +251,18 @@ _$AdminShelterRowCopyWith<_AdminShelterRow> get copyWith => __$AdminShelterRowCo
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdminShelterRow&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.city, city) || other.city == city)&&(identical(other.status, status) || other.status == status)&&(identical(other.cover, cover) || other.cover == cover));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AdminShelterRow&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.city, city) || other.city == city)&&(identical(other.status, status) || other.status == status)&&(identical(other.identityVerified, identityVerified) || other.identityVerified == identityVerified)&&(identical(other.identityStatus, identityStatus) || other.identityStatus == identityStatus)&&(identical(other.cover, cover) || other.cover == cover));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,city,status,cover);
+    return Object.hash(runtimeType,id,name,city,status,identityVerified,identityStatus,cover);
 }
 
 @override
 String toString() {
-    return 'AdminShelterRow(id: $id, name: $name, city: $city, status: $status, cover: $cover)';
+    return 'AdminShelterRow(id: $id, name: $name, city: $city, status: $status, identityVerified: $identityVerified, identityStatus: $identityStatus, cover: $cover)';
 }
 
 
@@ -269,7 +273,7 @@ abstract mixin class _$AdminShelterRowCopyWith<$Res> implements $AdminShelterRow
   factory _$AdminShelterRowCopyWith(_AdminShelterRow value, $Res Function(_AdminShelterRow) _then) = __$AdminShelterRowCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name, String city, AdminShelterStatus status, ShelterCover? cover
+ String id, String name, String city, AdminShelterStatus status, bool identityVerified, RepresentativeVerificationStatus? identityStatus, ShelterCover? cover
 });
 
 
@@ -286,13 +290,15 @@ class __$AdminShelterRowCopyWithImpl<$Res>
 
 /// Create a copy of AdminShelterRow
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? city = null,Object? status = null,Object? cover = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? city = null,Object? status = null,Object? identityVerified = null,Object? identityStatus = freezed,Object? cover = freezed,}) {
   return _then(_AdminShelterRow(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,city: null == city ? _self.city : city // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as AdminShelterStatus,cover: freezed == cover ? _self.cover : cover // ignore: cast_nullable_to_non_nullable
+as AdminShelterStatus,identityVerified: null == identityVerified ? _self.identityVerified : identityVerified // ignore: cast_nullable_to_non_nullable
+as bool,identityStatus: freezed == identityStatus ? _self.identityStatus : identityStatus // ignore: cast_nullable_to_non_nullable
+as RepresentativeVerificationStatus?,cover: freezed == cover ? _self.cover : cover // ignore: cast_nullable_to_non_nullable
 as ShelterCover?,
   ));
 }

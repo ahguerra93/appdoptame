@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AccountAccess {
 
- Set<AccountPermission> get permissions;
+ Set<AccountPermission> get permissions; String? get incompleteShelterId;
 /// Create a copy of AccountAccess
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $AccountAccessCopyWith<AccountAccess> get copyWith => _$AccountAccessCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as AccountAccess;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AccountAccess&&const DeepCollectionEquality().equals(other.permissions, _this.permissions));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AccountAccess&&const DeepCollectionEquality().equals(other.permissions, _this.permissions)&&(identical(other.incompleteShelterId, _this.incompleteShelterId) || other.incompleteShelterId == _this.incompleteShelterId));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AccountAccess;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.permissions));
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.permissions),_this.incompleteShelterId);
 }
 
 @override
 String toString() {
   final _this = this as AccountAccess;
-  return 'AccountAccess(permissions: ${_this.permissions})';
+  return 'AccountAccess(permissions: ${_this.permissions}, incompleteShelterId: ${_this.incompleteShelterId})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $AccountAccessCopyWith<$Res>  {
   factory $AccountAccessCopyWith(AccountAccess value, $Res Function(AccountAccess) _then) = _$AccountAccessCopyWithImpl;
 @useResult
 $Res call({
- Set<AccountPermission> permissions
+ Set<AccountPermission> permissions, String? incompleteShelterId
 });
 
 
@@ -68,10 +68,11 @@ class _$AccountAccessCopyWithImpl<$Res>
 
 /// Create a copy of AccountAccess
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? permissions = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? permissions = null,Object? incompleteShelterId = freezed,}) {
   return _then(AccountAccess(
 permissions: null == permissions ? _self.permissions : permissions // ignore: cast_nullable_to_non_nullable
-as Set<AccountPermission>,
+as Set<AccountPermission>,incompleteShelterId: freezed == incompleteShelterId ? _self.incompleteShelterId : incompleteShelterId // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -156,10 +157,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Set<AccountPermission> permissions)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Set<AccountPermission> permissions,  String? incompleteShelterId)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AccountAccess() when $default != null:
-return $default(_that.permissions);case _:
+return $default(_that.permissions,_that.incompleteShelterId);case _:
   return orElse();
 
 }
@@ -177,10 +178,10 @@ return $default(_that.permissions);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Set<AccountPermission> permissions)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Set<AccountPermission> permissions,  String? incompleteShelterId)  $default,) {final _that = this;
 switch (_that) {
 case _AccountAccess():
-return $default(_that.permissions);case _:
+return $default(_that.permissions,_that.incompleteShelterId);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -197,10 +198,10 @@ return $default(_that.permissions);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Set<AccountPermission> permissions)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Set<AccountPermission> permissions,  String? incompleteShelterId)?  $default,) {final _that = this;
 switch (_that) {
 case _AccountAccess() when $default != null:
-return $default(_that.permissions);case _:
+return $default(_that.permissions,_that.incompleteShelterId);case _:
   return null;
 
 }
@@ -212,7 +213,7 @@ return $default(_that.permissions);case _:
 
 
 class _AccountAccess extends AccountAccess {
-  const _AccountAccess({required  Set<AccountPermission> permissions}): _permissions = permissions,super._();
+  const _AccountAccess({required  Set<AccountPermission> permissions, this.incompleteShelterId}): _permissions = permissions,super._();
   
 
  final  Set<AccountPermission> _permissions;
@@ -222,6 +223,7 @@ class _AccountAccess extends AccountAccess {
   return EqualUnmodifiableSetView(_permissions);
 }
 
+@override final  String? incompleteShelterId;
 
 /// Create a copy of AccountAccess
 /// with the given fields replaced by the non-null parameter values.
@@ -233,18 +235,18 @@ _$AccountAccessCopyWith<_AccountAccess> get copyWith => __$AccountAccessCopyWith
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AccountAccess&&const DeepCollectionEquality().equals(other.permissions, _permissions));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AccountAccess&&const DeepCollectionEquality().equals(other.permissions, _permissions)&&(identical(other.incompleteShelterId, incompleteShelterId) || other.incompleteShelterId == incompleteShelterId));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_permissions));
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_permissions),incompleteShelterId);
 }
 
 @override
 String toString() {
-    return 'AccountAccess(permissions: $permissions)';
+    return 'AccountAccess(permissions: $permissions, incompleteShelterId: $incompleteShelterId)';
 }
 
 
@@ -255,7 +257,7 @@ abstract mixin class _$AccountAccessCopyWith<$Res> implements $AccountAccessCopy
   factory _$AccountAccessCopyWith(_AccountAccess value, $Res Function(_AccountAccess) _then) = __$AccountAccessCopyWithImpl;
 @override @useResult
 $Res call({
- Set<AccountPermission> permissions
+ Set<AccountPermission> permissions, String? incompleteShelterId
 });
 
 
@@ -272,10 +274,11 @@ class __$AccountAccessCopyWithImpl<$Res>
 
 /// Create a copy of AccountAccess
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? permissions = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? permissions = null,Object? incompleteShelterId = freezed,}) {
   return _then(_AccountAccess(
 permissions: null == permissions ? _self._permissions : permissions // ignore: cast_nullable_to_non_nullable
-as Set<AccountPermission>,
+as Set<AccountPermission>,incompleteShelterId: freezed == incompleteShelterId ? _self.incompleteShelterId : incompleteShelterId // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

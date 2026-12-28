@@ -206,29 +206,11 @@ void main() {
       FakeAdopterAdoptionRepository.requestId,
     );
     expect(find.text('Sube tus documentos'), findsOneWidget);
-    expect(find.textContaining('no mayor a 3 meses'), findsOneWidget);
     expect(find.text('Adopta'), findsNothing);
-    final upload = find.text('Subir archivo');
-    expect(upload, findsNWidgets(3));
-    final documentLabels = [
-      'Foto con ID',
-      'Identificación oficial',
-      'Comprobante de domicilio',
-    ];
-    for (var index = 0; index < documentLabels.length; index++) {
-      final label = find.text(documentLabels[index]);
-      final panel = upload.at(index);
-      await tester.ensureVisible(panel);
-      expect(label, findsOneWidget);
-      expect(
-        tester.getTopLeft(label).dy,
-        lessThan(tester.getTopLeft(panel).dy),
-      );
-      await tester.tap(panel);
-      await tester.pumpAndSettle();
-      expect(verification, findsOneWidget);
-      expect(upload, findsNWidgets(3));
-    }
+    expect(find.text('Subir archivo'), findsNWidgets(2));
+    expect(find.text('Foto con ID'), findsOneWidget);
+    expect(find.text('Identificación oficial'), findsOneWidget);
+    expect(find.text('Comprobante de domicilio'), findsNothing);
     final continueButton = find.widgetWithText(FilledButton, 'Continuar');
     await tester.ensureVisible(continueButton);
     expect(tester.widget<FilledButton>(continueButton).onPressed, isNull);
@@ -540,7 +522,7 @@ void main() {
         expect(find.byType(IdVerificationScreen), findsOneWidget);
         expect(find.text('Sube tus documentos').hitTestable(), findsOneWidget);
 
-        final lastLabel = find.text('Comprobante de domicilio');
+        final lastLabel = find.text('Identificación oficial');
         await tester.ensureVisible(lastLabel);
         await tester.pumpAndSettle();
         expect(lastLabel.hitTestable(), findsOneWidget);

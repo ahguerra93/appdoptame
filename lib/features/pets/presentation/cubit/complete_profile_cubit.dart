@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../shelters/domain/shelter_registration_use_cases.dart';
 import '../../domain/personal_profile.dart';
 import '../../domain/personal_profile_use_cases.dart';
 import '../../domain/submit_adoption_request.dart';
@@ -30,19 +31,25 @@ final class CompleteProfileReady extends CompleteProfileState {
   final String? requestId;
 }
 
-typedef CompleteProfileScope = ({String accountId, String? petId});
+typedef CompleteProfileScope = ({
+  String accountId,
+  String? petId,
+  String? shelterId,
+});
 
 final class CompleteProfileCubit extends Cubit<CompleteProfileState> {
   CompleteProfileCubit(
     this._load,
     this._save,
     this._submitAdoption,
+    this._loadShelterPhone,
     this._scope,
   ) : super(const CompleteProfileLoading());
 
   final LoadPersonalProfile _load;
   final SavePersonalProfile _save;
   final SubmitAdoptionRequest _submitAdoption;
+  final LoadShelterRegistrationPhone _loadShelterPhone;
   final CompleteProfileScope _scope;
   bool _loading = false;
 
@@ -52,7 +59,17 @@ final class CompleteProfileCubit extends Cubit<CompleteProfileState> {
     _loading = true;
     emit(const CompleteProfileLoading());
     try {
-      final profile = await _load(_scope.accountId);
+      var profile = await _load(_scope.accountId);
+      if (isClosed) return;
+      if (_scope.shelterId case final shelterId?
+          when _scope.petId == null &&
+              (profile.phone?.trim().isEmpty ?? true)) {
+        final shelterPhone = await _loadShelterPhone(
+          _scope.accountId,
+          shelterId,
+        );
+        profile = profile.copyWith(phone: shelterPhone);
+      }
       if (!isClosed) emit(CompleteProfileReady(profile));
     } on Exception {
       if (!isClosed) emit(const CompleteProfileLoadFailed());
@@ -77,7 +94,11 @@ final class CompleteProfileCubit extends Cubit<CompleteProfileState> {
     );
     var failureStatus = ProfileSaveStatus.profileFailed;
     try {
-      final saved = await _save(_scope.accountId, draft);
+      final saved = await _save(
+        _scope.accountId,
+        draft,
+        includeLocation: _scope.petId != null,
+      );
       if (isClosed) return;
 
       String? requestId;

@@ -61,7 +61,7 @@ final class CreatePetUseCase {
     try {
       if (!attempt.hasDraft) {
         onStage(PetCreationStage.creatingDraft);
-        final shelterId = await _pets.findApprovedShelter(
+        final shelterId = await _pets.findManagedShelter(
           attempt.representativeId,
         );
         if (isCancelled()) return false;

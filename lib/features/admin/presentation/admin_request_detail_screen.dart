@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../common/app_dimens.dart';
+import '../../../common/widgets/shelter_name.dart';
+import '../../../common/widgets/identity_review_tile.dart';
 import '../../../config/routing/router.dart';
 import '../../../di/di.dart';
 import '../../auth/domain/account_access.dart';
@@ -74,79 +76,56 @@ class _AdminRequestDetailContentState
     );
   }
 
-  void _onApproval(BuildContext context, AdminShelterDetailState state) {
-    if (state case AdminShelterDetailLoaded(
-      approval: AdminShelterApproval.saved,
-    )) {
-      final messenger = ScaffoldMessenger.of(context);
-      context.pop();
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Solicitud aprobada.')));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<AdminShelterDetailCubit, AdminShelterDetailState>(
-      listener: _onApproval,
-      builder: (context, state) {
-        final saving =
-            state is AdminShelterDetailLoaded &&
-            state.approval == AdminShelterApproval.saving;
-        final cubit = context.read<AdminShelterDetailCubit>();
-        return PopScope(
-          canPop: !saving,
-          child: Scaffold(
-            appBar: AppBar(title: const Text('Solicitud')),
-            body: SafeArea(
-              top: false,
-              child: RefreshIndicator(
-                onRefresh: cubit.refresh,
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(AppDimens.space16),
-                  children: [
-                    Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 620),
-                        child: switch (state) {
-                          AdminShelterDetailLoading() => const Center(
-                            child: CircularProgressIndicator(
-                              semanticsLabel: 'Cargando solicitud',
-                            ),
-                          ),
-                          AdminShelterDetailNotFound() => const Text(
-                            'Esta solicitud ya no está disponible.',
-                          ),
-                          AdminShelterDetailFailed() => Column(
-                            spacing: AppDimens.space8,
-                            children: [
-                              const Text('No pudimos cargar la solicitud.'),
-                              FilledButton(
-                                onPressed: cubit.refresh,
-                                child: const Text('Reintentar'),
-                              ),
-                            ],
-                          ),
-                          AdminShelterDetailLoaded() => _ShelterDetails(
-                            accountId: widget.accountId,
-                            state: state,
-                            onApprove: cubit.approve,
-                            onRetryPhotos: cubit.retryPhotos,
-                            onReviewIdentity: () =>
-                                _openIdentityReview(state.shelter.request.id),
-                          ),
-                        },
+    final state = context.watch<AdminShelterDetailCubit>().state;
+    final cubit = context.read<AdminShelterDetailCubit>();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Solicitud')),
+      body: SafeArea(
+        top: false,
+        child: RefreshIndicator(
+          onRefresh: cubit.refresh,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(AppDimens.space16),
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 620),
+                  child: switch (state) {
+                    AdminShelterDetailLoading() => const Center(
+                      child: CircularProgressIndicator(
+                        semanticsLabel: 'Cargando solicitud',
                       ),
                     ),
-                  ],
+                    AdminShelterDetailNotFound() => const Text(
+                      'Esta solicitud ya no está disponible.',
+                    ),
+                    AdminShelterDetailFailed() => Column(
+                      spacing: AppDimens.space8,
+                      children: [
+                        const Text('No pudimos cargar la solicitud.'),
+                        FilledButton(
+                          onPressed: cubit.refresh,
+                          child: const Text('Reintentar'),
+                        ),
+                      ],
+                    ),
+                    AdminShelterDetailLoaded() => _ShelterDetails(
+                      accountId: widget.accountId,
+                      state: state,
+                      onRetryPhotos: cubit.retryPhotos,
+                      onReviewIdentity: () =>
+                          _openIdentityReview(state.shelter.request.id),
+                    ),
+                  },
                 ),
               ),
-            ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
@@ -156,14 +135,12 @@ class _ShelterDetails extends StatelessWidget {
     required this.accountId,
     required this.onRetryPhotos,
     required this.state,
-    required this.onApprove,
     required this.onReviewIdentity,
   });
 
   final String accountId;
   final VoidCallback onRetryPhotos;
   final AdminShelterDetailLoaded state;
-  final VoidCallback onApprove;
   final VoidCallback onReviewIdentity;
 
   @override
@@ -180,9 +157,7 @@ class _ShelterDetails extends StatelessWidget {
           shelterName: shelter.request.name,
           photos: state.photos,
           loadFailed: state.photoLoadFailed,
-          onRetry: state.approval == AdminShelterApproval.saving
-              ? null
-              : onRetryPhotos,
+          onRetry: onRetryPhotos,
         ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -190,8 +165,10 @@ class _ShelterDetails extends StatelessWidget {
           children: [
             Semantics(
               header: true,
-              child: Text(
+              child: ShelterName(
                 shelter.request.name,
+                verified:
+                    verification == RepresentativeVerificationStatus.approved,
                 style: theme.textTheme.headlineLarge,
               ),
             ),
@@ -238,76 +215,19 @@ class _ShelterDetails extends StatelessWidget {
             ),
           ),
         ),
-        _IdentityStatusTile(
-          verification: shelter.verification,
+        IdentityReviewTile(
+          title: 'Verificación del representante',
+          status: verification?.label ?? 'Sin verificación disponible',
+          reason: shelter.verification?.rejectionReason,
+          icon: switch (verification) {
+            RepresentativeVerificationStatus.approved =>
+              Icons.verified_outlined,
+            RepresentativeVerificationStatus.rejected => Icons.error_outline,
+            _ => Icons.badge_outlined,
+          },
           onReview: shelter.canReviewIdentity ? onReviewIdentity : null,
         ),
-        if (state.approval == AdminShelterApproval.conflict)
-          const Text(
-            'Actualizamos la solicitud. Revisa su estado antes de continuar.',
-          ),
-        if (state.approval == AdminShelterApproval.failed)
-          const Text('No pudimos aprobar la solicitud. Inténtalo de nuevo.'),
-        if (shelter.request.status == AdminShelterStatus.pending) ...[
-          if (verification != RepresentativeVerificationStatus.approved)
-            const Text('El representante necesita una verificación aprobada.'),
-          if (verification == RepresentativeVerificationStatus.approved &&
-              state.photos != null &&
-              !state.hasAvailablePhoto)
-            const Text(
-              'Se necesita una foto del refugio para aprobar la solicitud.',
-            ),
-          if (state.approval == AdminShelterApproval.saving)
-            const LinearProgressIndicator(
-              semanticsLabel: 'Aprobando solicitud',
-            ),
-          FilledButton(
-            onPressed: state.canApprove ? onApprove : null,
-            child: const Text('Aprobar'),
-          ),
-        ],
       ],
-    );
-  }
-}
-
-class _IdentityStatusTile extends StatelessWidget {
-  const _IdentityStatusTile({
-    required this.verification,
-    required this.onReview,
-  });
-
-  final RepresentativeVerification? verification;
-  final VoidCallback? onReview;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final status = verification?.status;
-    final reason = verification?.rejectionReason;
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      color: onReview == null
-          ? theme.colorScheme.surfaceContainerLow
-          : theme.colorScheme.secondaryContainer,
-      child: ListTile(
-        onTap: onReview,
-        leading: Icon(switch (status) {
-          RepresentativeVerificationStatus.approved => Icons.verified_outlined,
-          RepresentativeVerificationStatus.rejected => Icons.error_outline,
-          _ => Icons.badge_outlined,
-        }),
-        title: const Text('Verificación del representante'),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(status?.label ?? 'Sin verificación disponible'),
-            if (reason != null) Text(reason),
-          ],
-        ),
-        trailing: onReview == null ? null : const Icon(Icons.chevron_right),
-      ),
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../app_text_styles.dart';
 import '../../../common/app_dimens.dart';
+import '../../../common/widgets/shelter_verified_icon.dart';
 
 class PetDetailView extends StatelessWidget {
   const PetDetailView({
@@ -9,6 +10,7 @@ class PetDetailView extends StatelessWidget {
     required this.name,
     required this.cover,
     required this.shelterName,
+    this.shelterIdentityVerified = false,
     required this.onBack,
     this.actionLabel,
     this.onAction,
@@ -21,6 +23,7 @@ class PetDetailView extends StatelessWidget {
   final String name;
   final Widget cover;
   final String? shelterName;
+  final bool shelterIdentityVerified;
   final String? actionLabel;
   final VoidCallback onBack;
   final VoidCallback? onAction;
@@ -138,6 +141,16 @@ class PetDetailView extends StatelessWidget {
                                       style: theme.textTheme.titleMedium,
                                     ),
                                     TextSpan(text: nameOfShelter),
+                                    if (shelterIdentityVerified)
+                                      const WidgetSpan(
+                                        alignment: PlaceholderAlignment.middle,
+                                        child: Padding(
+                                          padding: EdgeInsetsDirectional.only(
+                                            start: AppDimens.space4,
+                                          ),
+                                          child: ShelterVerifiedIcon(),
+                                        ),
+                                      ),
                                   ],
                                 ),
                                 style: theme.textTheme.bodyLarge,

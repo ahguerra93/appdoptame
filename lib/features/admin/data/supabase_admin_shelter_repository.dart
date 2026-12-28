@@ -22,7 +22,7 @@ final class SupabaseAdminShelterRepository implements AdminShelterRepository {
   static const _timeout = Duration(seconds: 15);
   static const _identityBucket = 'identity-documents';
   static const _shelterPhotoBucket = 'shelter-photos';
-  static const _summaryFields = 'id,name,city,status';
+  static const _summaryFields = 'id,name,city,status,identity_verified';
   static const _detailFields =
       '$_summaryFields,contact_email,phone,address,'
       'postal_code,reviewed_at,rejection_reason';
@@ -247,19 +247,23 @@ final class SupabaseAdminShelterRepository implements AdminShelterRepository {
   }
 
   @override
-  Future<void> approveIdentity(String verificationId) => _review(
-    'review_identity_verification',
-    'p_verification_id',
-    verificationId,
-  );
+  Future<void> approveIdentity(String verificationId) =>
+      _review(verificationId);
 
   @override
-  Future<void> approve(String shelterId) =>
-      _review('review_shelter', 'p_shelter_id', shelterId);
+  Future<void> rejectIdentity(String verificationId, String reason) =>
+      _review(verificationId, rejectionReason: reason.trim());
 
-  Future<void> _review(String rpc, String idParameter, String id) async {
+  Future<void> _review(String verificationId, {String? rejectionReason}) async {
     try {
-      await _client.rpc(rpc, params: {idParameter: id, 'p_approved': true});
+      await _client.rpc(
+        'review_identity_verification',
+        params: {
+          'p_verification_id': verificationId,
+          'p_approved': rejectionReason == null,
+          'p_rejection_reason': ?rejectionReason,
+        },
+      );
     } on PostgrestException catch (error) {
       if (error.code == '22023') throw const AdminShelterReviewConflict();
       rethrow;

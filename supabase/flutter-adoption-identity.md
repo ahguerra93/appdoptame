@@ -10,9 +10,34 @@ The adopter submits two images for one adoption request. The representative of t
 | Shelter approves the identity | `pending` | `approved` |
 | Shelter accepts the adoption | `in_progress` | `approved` |
 
+## Check applicant progress
+
+When the applicant opens the adoption flow for a pet, call `ensure_adoption_request` after their profile row has been initialized. The RPC creates the request if needed and returns the same status and checklist fields as the read-only readiness RPC.
+
+```dart
+final progress = await client.rpc(
+  'ensure_adoption_request',
+  params: {'p_pet_id': petId},
+);
+final requestId = progress['request_id'] as String;
+```
+
+A new request starts in `awaiting_verification` even when the profile is incomplete. It stays out of the shelter's queue until the applicant submits their identity documents. A retry returns the existing request for that pet. If the latest request is already closed, show its final status. Use the existing explicit submission action when the applicant chooses to start another application. Each pet has its own request and identity attempt.
+
+Call `adoption_request_readiness` with the signed-in applicant's session. Use `p_pet_id` from the pet screen to find that applicant's active request for the pet, or their most recent request for it if none is active. Once the request ID is known, pass `p_request_id` to track that exact request. A call with neither parameter checks only the profile.
+
+```dart
+final progress = await client.rpc(
+  'adoption_request_readiness',
+  params: {'p_pet_id': petId},
+);
+```
+
+Read `profile_completed`, `identity_submitted`, and `identity_verified` for the checklist. Use `identity_status` and `identity_rejection_reason` for corrections. A rejected attempt still counts as submitted until the applicant starts a fresh draft. Use `request_id` and `request_status` to resume the application or display its adoption status. The RPC only returns details for the applicant's own request.
+
 ## Applicant capture and submission
 
-`CompleteProfileCubit` already saves the profile and calls `submit_adoption_request`. `IdVerificationScreen` receives the resulting request ID. Use that ID when opening capture or resuming from **Favoritos → En proceso**. Load the applicant's request by ID and check its status before beginning capture. For an existing attempt, use the request's `verification_id` to read `status` and `rejection_reason` from `identity_verifications`.
+`CompleteProfileCubit` saves the profile and calls `submit_adoption_request`, which reuses the open request and records home-visit consent if given. `IdVerificationScreen` receives the resulting request ID. Use that ID when opening capture or resuming from **Favoritos → En proceso**. Supabase requires a complete profile before starting capture. For an existing attempt, use the request's `verification_id` to read `status` and `rejection_reason` from `identity_verifications`.
 
 ```dart
 final attempt = await client.rpc<Object?>(

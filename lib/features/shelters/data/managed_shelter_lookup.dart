@@ -1,13 +1,14 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-Future<Map<String, dynamic>?> findApprovedShelter(
+Future<Map<String, dynamic>?> findManagedShelter(
   SupabaseClient client,
-  String representativeId,
-) => client
+  String representativeId, {
+  bool includeIdentity = false,
+}) => client
     .from('shelters')
-    .select('id,name')
+    .select(includeIdentity ? 'id,name,identity_verified' : 'id,name')
     .eq('representative_id', representativeId)
-    .eq('status', 'approved')
+    .eq('can_operate', true)
     .order('created_at', ascending: true)
     .order('id', ascending: true)
     .limit(1)

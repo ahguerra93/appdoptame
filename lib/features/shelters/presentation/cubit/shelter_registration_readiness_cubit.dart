@@ -32,12 +32,15 @@ final class ShelterRegistrationReadinessCubit
   final LoadShelterRegistrationReadiness _load;
   bool _loading = false;
 
-  Future<void> load() async {
+  Future<void> load({String? shelterId, bool managedOnly = false}) async {
     if (isClosed || _loading) return;
     _loading = true;
     emit(const ShelterRegistrationReadinessLoading());
     try {
-      final readiness = await _load();
+      final readiness = await _load(
+        shelterId: shelterId,
+        managedOnly: managedOnly,
+      );
       if (!isClosed) emit(ShelterRegistrationReadinessLoaded(readiness));
     } on Exception {
       if (!isClosed) emit(const ShelterRegistrationReadinessFailure());

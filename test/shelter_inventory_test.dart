@@ -382,7 +382,10 @@ void main() {
     router.go(AppRoutes.shelterDogs);
     await tester.pumpAndSettle();
 
-    expect(find.text('No tienes un refugio aprobado.'), findsOneWidget);
+    expect(
+      find.text('No tienes un refugio con el registro completo.'),
+      findsOneWidget,
+    );
     expect(find.byType(ListTile), findsNothing);
   });
 

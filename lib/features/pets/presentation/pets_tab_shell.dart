@@ -8,6 +8,7 @@ import '../../../common/widgets/profile_drawer.dart';
 import '../../../config/routing/router.dart';
 import '../../auth/domain/account_access.dart';
 import '../../auth/presentation/cubit/session_cubit.dart';
+import '../../auth/presentation/profile_drawer_header.dart';
 
 class PetsTabShell extends StatelessWidget {
   const PetsTabShell({required this.navigationShell, super.key});
@@ -66,13 +67,20 @@ class _AdopterProfileDrawer extends StatelessWidget {
     final state = session.state;
     final signedIn = state is SessionSignedIn ? state : null;
     final access = signedIn?.access;
-    final canManageShelters =
-        access?.allows(AccountPermission.manageShelters) == true;
+    final hasShelterRegistration = access?.hasShelterRegistration == true;
 
     return ProfileDrawer(
-      switchLabel: canManageShelters ? 'Cambiar a la vista de refugio' : null,
+      header: signedIn == null
+          ? null
+          : ProfileDrawerHeader(
+              key: ValueKey(signedIn.account.id),
+              accountId: signedIn.account.id,
+            ),
+      switchLabel: hasShelterRegistration
+          ? 'Cambiar a la vista de refugio'
+          : null,
       switchIcon: Icons.home_work_rounded,
-      onSwitchMode: canManageShelters
+      onSwitchMode: hasShelterRegistration
           ? () => context.go(AppRoutes.shelterRequests)
           : null,
       onOpenAdmin: access?.allows(AccountPermission.admin) == true

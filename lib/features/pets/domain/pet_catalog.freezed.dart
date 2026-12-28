@@ -903,7 +903,7 @@ as bool,
 /// @nodoc
 mixin _$CatalogPetProfile {
 
- CatalogPet get pet; String? get shelterName; List<CatalogPetPhoto> get gallery;
+ CatalogPet get pet; String? get shelterName; bool get shelterIdentityVerified; List<CatalogPetPhoto> get gallery; AdoptionRequestReadiness? get adoption;
 /// Create a copy of CatalogPetProfile
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -915,20 +915,20 @@ $CatalogPetProfileCopyWith<CatalogPetProfile> get copyWith => _$CatalogPetProfil
 @override
 bool operator ==(Object other) {
   final _this = this as CatalogPetProfile;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CatalogPetProfile&&(identical(other.pet, _this.pet) || other.pet == _this.pet)&&(identical(other.shelterName, _this.shelterName) || other.shelterName == _this.shelterName)&&const DeepCollectionEquality().equals(other.gallery, _this.gallery));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CatalogPetProfile&&(identical(other.pet, _this.pet) || other.pet == _this.pet)&&(identical(other.shelterName, _this.shelterName) || other.shelterName == _this.shelterName)&&(identical(other.shelterIdentityVerified, _this.shelterIdentityVerified) || other.shelterIdentityVerified == _this.shelterIdentityVerified)&&const DeepCollectionEquality().equals(other.gallery, _this.gallery)&&(identical(other.adoption, _this.adoption) || other.adoption == _this.adoption));
 }
 
 
 @override
 int get hashCode {
   final _this = this as CatalogPetProfile;
-  return Object.hash(runtimeType,_this.pet,_this.shelterName,const DeepCollectionEquality().hash(_this.gallery));
+  return Object.hash(runtimeType,_this.pet,_this.shelterName,_this.shelterIdentityVerified,const DeepCollectionEquality().hash(_this.gallery),_this.adoption);
 }
 
 @override
 String toString() {
   final _this = this as CatalogPetProfile;
-  return 'CatalogPetProfile(pet: ${_this.pet}, shelterName: ${_this.shelterName}, gallery: ${_this.gallery})';
+  return 'CatalogPetProfile(pet: ${_this.pet}, shelterName: ${_this.shelterName}, shelterIdentityVerified: ${_this.shelterIdentityVerified}, gallery: ${_this.gallery}, adoption: ${_this.adoption})';
 }
 
 
@@ -939,11 +939,11 @@ abstract mixin class $CatalogPetProfileCopyWith<$Res>  {
   factory $CatalogPetProfileCopyWith(CatalogPetProfile value, $Res Function(CatalogPetProfile) _then) = _$CatalogPetProfileCopyWithImpl;
 @useResult
 $Res call({
- CatalogPet pet, String? shelterName, List<CatalogPetPhoto> gallery
+ CatalogPet pet, String? shelterName, bool shelterIdentityVerified, List<CatalogPetPhoto> gallery, AdoptionRequestReadiness? adoption
 });
 
 
-$CatalogPetCopyWith<$Res> get pet;
+$CatalogPetCopyWith<$Res> get pet;$AdoptionRequestReadinessCopyWith<$Res>? get adoption;
 
 }
 /// @nodoc
@@ -956,12 +956,14 @@ class _$CatalogPetProfileCopyWithImpl<$Res>
 
 /// Create a copy of CatalogPetProfile
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? pet = null,Object? shelterName = freezed,Object? gallery = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? pet = null,Object? shelterName = freezed,Object? shelterIdentityVerified = null,Object? gallery = null,Object? adoption = freezed,}) {
   return _then(CatalogPetProfile(
 pet: null == pet ? _self.pet : pet // ignore: cast_nullable_to_non_nullable
 as CatalogPet,shelterName: freezed == shelterName ? _self.shelterName : shelterName // ignore: cast_nullable_to_non_nullable
-as String?,gallery: null == gallery ? _self.gallery : gallery // ignore: cast_nullable_to_non_nullable
-as List<CatalogPetPhoto>,
+as String?,shelterIdentityVerified: null == shelterIdentityVerified ? _self.shelterIdentityVerified : shelterIdentityVerified // ignore: cast_nullable_to_non_nullable
+as bool,gallery: null == gallery ? _self.gallery : gallery // ignore: cast_nullable_to_non_nullable
+as List<CatalogPetPhoto>,adoption: freezed == adoption ? _self.adoption : adoption // ignore: cast_nullable_to_non_nullable
+as AdoptionRequestReadiness?,
   ));
 }
 /// Create a copy of CatalogPetProfile
@@ -972,6 +974,18 @@ $CatalogPetCopyWith<$Res> get pet {
   
   return $CatalogPetCopyWith<$Res>(_self.pet, (value) {
     return _then(_self.copyWith(pet: value));
+  });
+}/// Create a copy of CatalogPetProfile
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$AdoptionRequestReadinessCopyWith<$Res>? get adoption {
+    if (_self.adoption == null) {
+    return null;
+  }
+
+  return $AdoptionRequestReadinessCopyWith<$Res>(_self.adoption!, (value) {
+    return _then(_self.copyWith(adoption: value));
   });
 }
 }
@@ -1055,10 +1069,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( CatalogPet pet,  String? shelterName,  List<CatalogPetPhoto> gallery)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( CatalogPet pet,  String? shelterName,  bool shelterIdentityVerified,  List<CatalogPetPhoto> gallery,  AdoptionRequestReadiness? adoption)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CatalogPetProfile() when $default != null:
-return $default(_that.pet,_that.shelterName,_that.gallery);case _:
+return $default(_that.pet,_that.shelterName,_that.shelterIdentityVerified,_that.gallery,_that.adoption);case _:
   return orElse();
 
 }
@@ -1076,10 +1090,10 @@ return $default(_that.pet,_that.shelterName,_that.gallery);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( CatalogPet pet,  String? shelterName,  List<CatalogPetPhoto> gallery)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( CatalogPet pet,  String? shelterName,  bool shelterIdentityVerified,  List<CatalogPetPhoto> gallery,  AdoptionRequestReadiness? adoption)  $default,) {final _that = this;
 switch (_that) {
 case _CatalogPetProfile():
-return $default(_that.pet,_that.shelterName,_that.gallery);case _:
+return $default(_that.pet,_that.shelterName,_that.shelterIdentityVerified,_that.gallery,_that.adoption);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1096,10 +1110,10 @@ return $default(_that.pet,_that.shelterName,_that.gallery);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( CatalogPet pet,  String? shelterName,  List<CatalogPetPhoto> gallery)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( CatalogPet pet,  String? shelterName,  bool shelterIdentityVerified,  List<CatalogPetPhoto> gallery,  AdoptionRequestReadiness? adoption)?  $default,) {final _that = this;
 switch (_that) {
 case _CatalogPetProfile() when $default != null:
-return $default(_that.pet,_that.shelterName,_that.gallery);case _:
+return $default(_that.pet,_that.shelterName,_that.shelterIdentityVerified,_that.gallery,_that.adoption);case _:
   return null;
 
 }
@@ -1110,12 +1124,13 @@ return $default(_that.pet,_that.shelterName,_that.gallery);case _:
 /// @nodoc
 
 
-class _CatalogPetProfile implements CatalogPetProfile {
-  const _CatalogPetProfile({required this.pet, required this.shelterName, required  List<CatalogPetPhoto> gallery}): _gallery = gallery;
+class _CatalogPetProfile extends CatalogPetProfile {
+  const _CatalogPetProfile({required this.pet, required this.shelterName, this.shelterIdentityVerified = false, required  List<CatalogPetPhoto> gallery, this.adoption}): _gallery = gallery,super._();
   
 
 @override final  CatalogPet pet;
 @override final  String? shelterName;
+@override@JsonKey() final  bool shelterIdentityVerified;
  final  List<CatalogPetPhoto> _gallery;
 @override List<CatalogPetPhoto> get gallery {
   if (_gallery is EqualUnmodifiableListView) return _gallery;
@@ -1123,6 +1138,7 @@ class _CatalogPetProfile implements CatalogPetProfile {
   return EqualUnmodifiableListView(_gallery);
 }
 
+@override final  AdoptionRequestReadiness? adoption;
 
 /// Create a copy of CatalogPetProfile
 /// with the given fields replaced by the non-null parameter values.
@@ -1134,18 +1150,18 @@ _$CatalogPetProfileCopyWith<_CatalogPetProfile> get copyWith => __$CatalogPetPro
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CatalogPetProfile&&(identical(other.pet, pet) || other.pet == pet)&&(identical(other.shelterName, shelterName) || other.shelterName == shelterName)&&const DeepCollectionEquality().equals(other.gallery, _gallery));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CatalogPetProfile&&(identical(other.pet, pet) || other.pet == pet)&&(identical(other.shelterName, shelterName) || other.shelterName == shelterName)&&(identical(other.shelterIdentityVerified, shelterIdentityVerified) || other.shelterIdentityVerified == shelterIdentityVerified)&&const DeepCollectionEquality().equals(other.gallery, _gallery)&&(identical(other.adoption, adoption) || other.adoption == adoption));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,pet,shelterName,const DeepCollectionEquality().hash(_gallery));
+    return Object.hash(runtimeType,pet,shelterName,shelterIdentityVerified,const DeepCollectionEquality().hash(_gallery),adoption);
 }
 
 @override
 String toString() {
-    return 'CatalogPetProfile(pet: $pet, shelterName: $shelterName, gallery: $gallery)';
+    return 'CatalogPetProfile(pet: $pet, shelterName: $shelterName, shelterIdentityVerified: $shelterIdentityVerified, gallery: $gallery, adoption: $adoption)';
 }
 
 
@@ -1156,11 +1172,11 @@ abstract mixin class _$CatalogPetProfileCopyWith<$Res> implements $CatalogPetPro
   factory _$CatalogPetProfileCopyWith(_CatalogPetProfile value, $Res Function(_CatalogPetProfile) _then) = __$CatalogPetProfileCopyWithImpl;
 @override @useResult
 $Res call({
- CatalogPet pet, String? shelterName, List<CatalogPetPhoto> gallery
+ CatalogPet pet, String? shelterName, bool shelterIdentityVerified, List<CatalogPetPhoto> gallery, AdoptionRequestReadiness? adoption
 });
 
 
-@override $CatalogPetCopyWith<$Res> get pet;
+@override $CatalogPetCopyWith<$Res> get pet;@override $AdoptionRequestReadinessCopyWith<$Res>? get adoption;
 
 }
 /// @nodoc
@@ -1173,12 +1189,14 @@ class __$CatalogPetProfileCopyWithImpl<$Res>
 
 /// Create a copy of CatalogPetProfile
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? pet = null,Object? shelterName = freezed,Object? gallery = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? pet = null,Object? shelterName = freezed,Object? shelterIdentityVerified = null,Object? gallery = null,Object? adoption = freezed,}) {
   return _then(_CatalogPetProfile(
 pet: null == pet ? _self.pet : pet // ignore: cast_nullable_to_non_nullable
 as CatalogPet,shelterName: freezed == shelterName ? _self.shelterName : shelterName // ignore: cast_nullable_to_non_nullable
-as String?,gallery: null == gallery ? _self._gallery : gallery // ignore: cast_nullable_to_non_nullable
-as List<CatalogPetPhoto>,
+as String?,shelterIdentityVerified: null == shelterIdentityVerified ? _self.shelterIdentityVerified : shelterIdentityVerified // ignore: cast_nullable_to_non_nullable
+as bool,gallery: null == gallery ? _self._gallery : gallery // ignore: cast_nullable_to_non_nullable
+as List<CatalogPetPhoto>,adoption: freezed == adoption ? _self.adoption : adoption // ignore: cast_nullable_to_non_nullable
+as AdoptionRequestReadiness?,
   ));
 }
 
@@ -1190,6 +1208,18 @@ $CatalogPetCopyWith<$Res> get pet {
   
   return $CatalogPetCopyWith<$Res>(_self.pet, (value) {
     return _then(_self.copyWith(pet: value));
+  });
+}/// Create a copy of CatalogPetProfile
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$AdoptionRequestReadinessCopyWith<$Res>? get adoption {
+    if (_self.adoption == null) {
+    return null;
+  }
+
+  return $AdoptionRequestReadinessCopyWith<$Res>(_self.adoption!, (value) {
+    return _then(_self.copyWith(adoption: value));
   });
 }
 }

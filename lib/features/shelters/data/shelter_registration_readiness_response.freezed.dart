@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ShelterRegistrationReadinessResponse {
 
- String? get shelterId; String? get shelterStatus; bool get profileCompleted; bool get shelterDataCompleted; bool get shelterPhotosCompleted; bool get identityVerified; bool get readyForReview;
+ String? get shelterId; String? get shelterStatus; bool get profileCompleted; bool get shelterDataCompleted; bool get shelterPhotosCompleted; bool get identityVerified; String? get identityStatus; bool get registrationComplete;
 /// Create a copy of ShelterRegistrationReadinessResponse
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $ShelterRegistrationReadinessResponseCopyWith<ShelterRegistrationReadinessRespon
 @override
 bool operator ==(Object other) {
   final _this = this as ShelterRegistrationReadinessResponse;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ShelterRegistrationReadinessResponse&&(identical(other.shelterId, _this.shelterId) || other.shelterId == _this.shelterId)&&(identical(other.shelterStatus, _this.shelterStatus) || other.shelterStatus == _this.shelterStatus)&&(identical(other.profileCompleted, _this.profileCompleted) || other.profileCompleted == _this.profileCompleted)&&(identical(other.shelterDataCompleted, _this.shelterDataCompleted) || other.shelterDataCompleted == _this.shelterDataCompleted)&&(identical(other.shelterPhotosCompleted, _this.shelterPhotosCompleted) || other.shelterPhotosCompleted == _this.shelterPhotosCompleted)&&(identical(other.identityVerified, _this.identityVerified) || other.identityVerified == _this.identityVerified)&&(identical(other.readyForReview, _this.readyForReview) || other.readyForReview == _this.readyForReview));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ShelterRegistrationReadinessResponse&&(identical(other.shelterId, _this.shelterId) || other.shelterId == _this.shelterId)&&(identical(other.shelterStatus, _this.shelterStatus) || other.shelterStatus == _this.shelterStatus)&&(identical(other.profileCompleted, _this.profileCompleted) || other.profileCompleted == _this.profileCompleted)&&(identical(other.shelterDataCompleted, _this.shelterDataCompleted) || other.shelterDataCompleted == _this.shelterDataCompleted)&&(identical(other.shelterPhotosCompleted, _this.shelterPhotosCompleted) || other.shelterPhotosCompleted == _this.shelterPhotosCompleted)&&(identical(other.identityVerified, _this.identityVerified) || other.identityVerified == _this.identityVerified)&&(identical(other.identityStatus, _this.identityStatus) || other.identityStatus == _this.identityStatus)&&(identical(other.registrationComplete, _this.registrationComplete) || other.registrationComplete == _this.registrationComplete));
 }
 
 
 @override
 int get hashCode {
   final _this = this as ShelterRegistrationReadinessResponse;
-  return Object.hash(runtimeType,_this.shelterId,_this.shelterStatus,_this.profileCompleted,_this.shelterDataCompleted,_this.shelterPhotosCompleted,_this.identityVerified,_this.readyForReview);
+  return Object.hash(runtimeType,_this.shelterId,_this.shelterStatus,_this.profileCompleted,_this.shelterDataCompleted,_this.shelterPhotosCompleted,_this.identityVerified,_this.identityStatus,_this.registrationComplete);
 }
 
 @override
 String toString() {
   final _this = this as ShelterRegistrationReadinessResponse;
-  return 'ShelterRegistrationReadinessResponse(shelterId: ${_this.shelterId}, shelterStatus: ${_this.shelterStatus}, profileCompleted: ${_this.profileCompleted}, shelterDataCompleted: ${_this.shelterDataCompleted}, shelterPhotosCompleted: ${_this.shelterPhotosCompleted}, identityVerified: ${_this.identityVerified}, readyForReview: ${_this.readyForReview})';
+  return 'ShelterRegistrationReadinessResponse(shelterId: ${_this.shelterId}, shelterStatus: ${_this.shelterStatus}, profileCompleted: ${_this.profileCompleted}, shelterDataCompleted: ${_this.shelterDataCompleted}, shelterPhotosCompleted: ${_this.shelterPhotosCompleted}, identityVerified: ${_this.identityVerified}, identityStatus: ${_this.identityStatus}, registrationComplete: ${_this.registrationComplete})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $ShelterRegistrationReadinessResponseCopyWith<$Res>  {
   factory $ShelterRegistrationReadinessResponseCopyWith(ShelterRegistrationReadinessResponse value, $Res Function(ShelterRegistrationReadinessResponse) _then) = _$ShelterRegistrationReadinessResponseCopyWithImpl;
 @useResult
 $Res call({
- String? shelterId, String? shelterStatus, bool profileCompleted, bool shelterDataCompleted, bool shelterPhotosCompleted, bool identityVerified, bool readyForReview
+ String? shelterId, String? shelterStatus, bool profileCompleted, bool shelterDataCompleted, bool shelterPhotosCompleted, bool identityVerified, String? identityStatus, bool registrationComplete
 });
 
 
@@ -68,7 +68,7 @@ class _$ShelterRegistrationReadinessResponseCopyWithImpl<$Res>
 
 /// Create a copy of ShelterRegistrationReadinessResponse
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? shelterId = freezed,Object? shelterStatus = freezed,Object? profileCompleted = null,Object? shelterDataCompleted = null,Object? shelterPhotosCompleted = null,Object? identityVerified = null,Object? readyForReview = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? shelterId = freezed,Object? shelterStatus = freezed,Object? profileCompleted = null,Object? shelterDataCompleted = null,Object? shelterPhotosCompleted = null,Object? identityVerified = null,Object? identityStatus = freezed,Object? registrationComplete = null,}) {
   return _then(ShelterRegistrationReadinessResponse(
 shelterId: freezed == shelterId ? _self.shelterId : shelterId // ignore: cast_nullable_to_non_nullable
 as String?,shelterStatus: freezed == shelterStatus ? _self.shelterStatus : shelterStatus // ignore: cast_nullable_to_non_nullable
@@ -76,7 +76,8 @@ as String?,profileCompleted: null == profileCompleted ? _self.profileCompleted :
 as bool,shelterDataCompleted: null == shelterDataCompleted ? _self.shelterDataCompleted : shelterDataCompleted // ignore: cast_nullable_to_non_nullable
 as bool,shelterPhotosCompleted: null == shelterPhotosCompleted ? _self.shelterPhotosCompleted : shelterPhotosCompleted // ignore: cast_nullable_to_non_nullable
 as bool,identityVerified: null == identityVerified ? _self.identityVerified : identityVerified // ignore: cast_nullable_to_non_nullable
-as bool,readyForReview: null == readyForReview ? _self.readyForReview : readyForReview // ignore: cast_nullable_to_non_nullable
+as bool,identityStatus: freezed == identityStatus ? _self.identityStatus : identityStatus // ignore: cast_nullable_to_non_nullable
+as String?,registrationComplete: null == registrationComplete ? _self.registrationComplete : registrationComplete // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -162,10 +163,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? shelterId,  String? shelterStatus,  bool profileCompleted,  bool shelterDataCompleted,  bool shelterPhotosCompleted,  bool identityVerified,  bool readyForReview)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? shelterId,  String? shelterStatus,  bool profileCompleted,  bool shelterDataCompleted,  bool shelterPhotosCompleted,  bool identityVerified,  String? identityStatus,  bool registrationComplete)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ShelterRegistrationReadinessResponse() when $default != null:
-return $default(_that.shelterId,_that.shelterStatus,_that.profileCompleted,_that.shelterDataCompleted,_that.shelterPhotosCompleted,_that.identityVerified,_that.readyForReview);case _:
+return $default(_that.shelterId,_that.shelterStatus,_that.profileCompleted,_that.shelterDataCompleted,_that.shelterPhotosCompleted,_that.identityVerified,_that.identityStatus,_that.registrationComplete);case _:
   return orElse();
 
 }
@@ -183,10 +184,10 @@ return $default(_that.shelterId,_that.shelterStatus,_that.profileCompleted,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? shelterId,  String? shelterStatus,  bool profileCompleted,  bool shelterDataCompleted,  bool shelterPhotosCompleted,  bool identityVerified,  bool readyForReview)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? shelterId,  String? shelterStatus,  bool profileCompleted,  bool shelterDataCompleted,  bool shelterPhotosCompleted,  bool identityVerified,  String? identityStatus,  bool registrationComplete)  $default,) {final _that = this;
 switch (_that) {
 case _ShelterRegistrationReadinessResponse():
-return $default(_that.shelterId,_that.shelterStatus,_that.profileCompleted,_that.shelterDataCompleted,_that.shelterPhotosCompleted,_that.identityVerified,_that.readyForReview);case _:
+return $default(_that.shelterId,_that.shelterStatus,_that.profileCompleted,_that.shelterDataCompleted,_that.shelterPhotosCompleted,_that.identityVerified,_that.identityStatus,_that.registrationComplete);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -203,10 +204,10 @@ return $default(_that.shelterId,_that.shelterStatus,_that.profileCompleted,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? shelterId,  String? shelterStatus,  bool profileCompleted,  bool shelterDataCompleted,  bool shelterPhotosCompleted,  bool identityVerified,  bool readyForReview)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? shelterId,  String? shelterStatus,  bool profileCompleted,  bool shelterDataCompleted,  bool shelterPhotosCompleted,  bool identityVerified,  String? identityStatus,  bool registrationComplete)?  $default,) {final _that = this;
 switch (_that) {
 case _ShelterRegistrationReadinessResponse() when $default != null:
-return $default(_that.shelterId,_that.shelterStatus,_that.profileCompleted,_that.shelterDataCompleted,_that.shelterPhotosCompleted,_that.identityVerified,_that.readyForReview);case _:
+return $default(_that.shelterId,_that.shelterStatus,_that.profileCompleted,_that.shelterDataCompleted,_that.shelterPhotosCompleted,_that.identityVerified,_that.identityStatus,_that.registrationComplete);case _:
   return null;
 
 }
@@ -218,7 +219,7 @@ return $default(_that.shelterId,_that.shelterStatus,_that.profileCompleted,_that
 
 
 class _ShelterRegistrationReadinessResponse extends ShelterRegistrationReadinessResponse {
-  const _ShelterRegistrationReadinessResponse({required this.shelterId, required this.shelterStatus, required this.profileCompleted, required this.shelterDataCompleted, required this.shelterPhotosCompleted, required this.identityVerified, required this.readyForReview}): super._();
+  const _ShelterRegistrationReadinessResponse({required this.shelterId, required this.shelterStatus, required this.profileCompleted, required this.shelterDataCompleted, required this.shelterPhotosCompleted, required this.identityVerified, this.identityStatus, required this.registrationComplete}): super._();
   
 
 @override final  String? shelterId;
@@ -227,7 +228,8 @@ class _ShelterRegistrationReadinessResponse extends ShelterRegistrationReadiness
 @override final  bool shelterDataCompleted;
 @override final  bool shelterPhotosCompleted;
 @override final  bool identityVerified;
-@override final  bool readyForReview;
+@override final  String? identityStatus;
+@override final  bool registrationComplete;
 
 /// Create a copy of ShelterRegistrationReadinessResponse
 /// with the given fields replaced by the non-null parameter values.
@@ -239,18 +241,18 @@ _$ShelterRegistrationReadinessResponseCopyWith<_ShelterRegistrationReadinessResp
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ShelterRegistrationReadinessResponse&&(identical(other.shelterId, shelterId) || other.shelterId == shelterId)&&(identical(other.shelterStatus, shelterStatus) || other.shelterStatus == shelterStatus)&&(identical(other.profileCompleted, profileCompleted) || other.profileCompleted == profileCompleted)&&(identical(other.shelterDataCompleted, shelterDataCompleted) || other.shelterDataCompleted == shelterDataCompleted)&&(identical(other.shelterPhotosCompleted, shelterPhotosCompleted) || other.shelterPhotosCompleted == shelterPhotosCompleted)&&(identical(other.identityVerified, identityVerified) || other.identityVerified == identityVerified)&&(identical(other.readyForReview, readyForReview) || other.readyForReview == readyForReview));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ShelterRegistrationReadinessResponse&&(identical(other.shelterId, shelterId) || other.shelterId == shelterId)&&(identical(other.shelterStatus, shelterStatus) || other.shelterStatus == shelterStatus)&&(identical(other.profileCompleted, profileCompleted) || other.profileCompleted == profileCompleted)&&(identical(other.shelterDataCompleted, shelterDataCompleted) || other.shelterDataCompleted == shelterDataCompleted)&&(identical(other.shelterPhotosCompleted, shelterPhotosCompleted) || other.shelterPhotosCompleted == shelterPhotosCompleted)&&(identical(other.identityVerified, identityVerified) || other.identityVerified == identityVerified)&&(identical(other.identityStatus, identityStatus) || other.identityStatus == identityStatus)&&(identical(other.registrationComplete, registrationComplete) || other.registrationComplete == registrationComplete));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,shelterId,shelterStatus,profileCompleted,shelterDataCompleted,shelterPhotosCompleted,identityVerified,readyForReview);
+    return Object.hash(runtimeType,shelterId,shelterStatus,profileCompleted,shelterDataCompleted,shelterPhotosCompleted,identityVerified,identityStatus,registrationComplete);
 }
 
 @override
 String toString() {
-    return 'ShelterRegistrationReadinessResponse(shelterId: $shelterId, shelterStatus: $shelterStatus, profileCompleted: $profileCompleted, shelterDataCompleted: $shelterDataCompleted, shelterPhotosCompleted: $shelterPhotosCompleted, identityVerified: $identityVerified, readyForReview: $readyForReview)';
+    return 'ShelterRegistrationReadinessResponse(shelterId: $shelterId, shelterStatus: $shelterStatus, profileCompleted: $profileCompleted, shelterDataCompleted: $shelterDataCompleted, shelterPhotosCompleted: $shelterPhotosCompleted, identityVerified: $identityVerified, identityStatus: $identityStatus, registrationComplete: $registrationComplete)';
 }
 
 
@@ -261,7 +263,7 @@ abstract mixin class _$ShelterRegistrationReadinessResponseCopyWith<$Res> implem
   factory _$ShelterRegistrationReadinessResponseCopyWith(_ShelterRegistrationReadinessResponse value, $Res Function(_ShelterRegistrationReadinessResponse) _then) = __$ShelterRegistrationReadinessResponseCopyWithImpl;
 @override @useResult
 $Res call({
- String? shelterId, String? shelterStatus, bool profileCompleted, bool shelterDataCompleted, bool shelterPhotosCompleted, bool identityVerified, bool readyForReview
+ String? shelterId, String? shelterStatus, bool profileCompleted, bool shelterDataCompleted, bool shelterPhotosCompleted, bool identityVerified, String? identityStatus, bool registrationComplete
 });
 
 
@@ -278,7 +280,7 @@ class __$ShelterRegistrationReadinessResponseCopyWithImpl<$Res>
 
 /// Create a copy of ShelterRegistrationReadinessResponse
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? shelterId = freezed,Object? shelterStatus = freezed,Object? profileCompleted = null,Object? shelterDataCompleted = null,Object? shelterPhotosCompleted = null,Object? identityVerified = null,Object? readyForReview = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? shelterId = freezed,Object? shelterStatus = freezed,Object? profileCompleted = null,Object? shelterDataCompleted = null,Object? shelterPhotosCompleted = null,Object? identityVerified = null,Object? identityStatus = freezed,Object? registrationComplete = null,}) {
   return _then(_ShelterRegistrationReadinessResponse(
 shelterId: freezed == shelterId ? _self.shelterId : shelterId // ignore: cast_nullable_to_non_nullable
 as String?,shelterStatus: freezed == shelterStatus ? _self.shelterStatus : shelterStatus // ignore: cast_nullable_to_non_nullable
@@ -286,7 +288,8 @@ as String?,profileCompleted: null == profileCompleted ? _self.profileCompleted :
 as bool,shelterDataCompleted: null == shelterDataCompleted ? _self.shelterDataCompleted : shelterDataCompleted // ignore: cast_nullable_to_non_nullable
 as bool,shelterPhotosCompleted: null == shelterPhotosCompleted ? _self.shelterPhotosCompleted : shelterPhotosCompleted // ignore: cast_nullable_to_non_nullable
 as bool,identityVerified: null == identityVerified ? _self.identityVerified : identityVerified // ignore: cast_nullable_to_non_nullable
-as bool,readyForReview: null == readyForReview ? _self.readyForReview : readyForReview // ignore: cast_nullable_to_non_nullable
+as bool,identityStatus: freezed == identityStatus ? _self.identityStatus : identityStatus // ignore: cast_nullable_to_non_nullable
+as String?,registrationComplete: null == registrationComplete ? _self.registrationComplete : registrationComplete // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }

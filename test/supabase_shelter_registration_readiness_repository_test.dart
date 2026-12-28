@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:appdoptame/features/shelters/data/supabase_shelter_registration_readiness_repository.dart';
 import 'package:appdoptame/features/shelters/domain/load_shelter_registration_readiness.dart';
 import 'package:appdoptame/features/shelters/domain/shelter_registration_readiness.dart';
+import 'package:appdoptame/features/shelters/domain/shelter_identity_verification.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -19,7 +20,7 @@ void main() {
         'shelter_data_completed': false,
         'shelter_photos_completed': false,
         'identity_verified': false,
-        'ready_for_review': false,
+        'registration_complete': false,
       });
 
       expect(
@@ -31,7 +32,7 @@ void main() {
           shelterDataCompleted: false,
           shelterPhotosCompleted: false,
           identityVerified: false,
-          readyForReview: false,
+          registrationComplete: false,
         ),
       );
     },
@@ -46,7 +47,7 @@ void main() {
       final load = _load({
         ..._pendingResponse,
         'shelter_status': wireStatus,
-        'ready_for_review': ready,
+        'registration_complete': ready,
       });
 
       expect(
@@ -58,7 +59,7 @@ void main() {
           shelterDataCompleted: true,
           shelterPhotosCompleted: true,
           identityVerified: true,
-          readyForReview: ready,
+          registrationComplete: ready,
         ),
       );
     });
@@ -72,22 +73,36 @@ void main() {
     );
   });
 
-  for (final submitted in [false, true]) {
-    test(
-      'checks pending identity for the resolved shelter ($submitted)',
-      () async {
-        final load = _load({
-          ..._pendingResponse,
-          'identity_verified': false,
-          'ready_for_review': false,
-        }, submitted: submitted);
-        final readiness = await load();
-        expect(readiness.identityUnderReview, submitted);
-        expect(readiness.identityVerified, isFalse);
-        expect(readiness.readyForReview, isFalse);
-      },
-    );
-  }
+  test(
+    'loads approved shelter status without reading identity records',
+    () async {
+      final load = _load({
+        ..._pendingResponse,
+        'shelter_status': 'approved',
+        'identity_verified': false,
+        'identity_status': 'pending',
+        'registration_complete': false,
+      }, managedOnly: true);
+
+      final readiness = await load(managedOnly: true);
+      expect(readiness.shelterStatus, ShelterRegistrationStatus.approved);
+      expect(readiness.identityStatus, ShelterIdentityStatus.pending);
+      expect(readiness.identityVerified, isFalse);
+    },
+  );
+
+  test(
+    'a complete registration is ready for review before identity verification',
+    () async {
+      final readiness = await _load({
+        ..._pendingResponse,
+        'identity_verified': false,
+        'identity_status': null,
+      })();
+      expect(readiness.identityVerified, isFalse);
+      expect(readiness.registrationComplete, isTrue);
+    },
+  );
 
   test('reports malformed readiness responses as format errors', () async {
     for (final invalid in [
@@ -108,13 +123,13 @@ const _pendingResponse = {
   'shelter_data_completed': true,
   'shelter_photos_completed': true,
   'identity_verified': true,
-  'ready_for_review': true,
+  'registration_complete': true,
 };
 
 LoadShelterRegistrationReadiness _load(
   Object response, {
   String? shelterId,
-  bool? submitted,
+  bool managedOnly = false,
 }) {
   final client = SupabaseClient(
     'https://project.example.test',
@@ -122,27 +137,18 @@ LoadShelterRegistrationReadiness _load(
     accessToken: () async => 'representative-token',
     httpClient: MockClient((request) async {
       expect(request.headers['authorization'], 'Bearer representative-token');
-      final Object body;
-      if (request.url.path == '/rest/v1/identity_verifications') {
-        expect(submitted, isNotNull);
-        expect(request.method, 'GET');
-        expect(request.url.queryParameters, {
-          'select': 'id',
-          'shelter_id': 'eq.shelter-id',
-          'status': 'eq.pending',
-          'limit': '1',
-        });
-        body = [
-          if (submitted == true) {'id': 'attempt-id'},
-        ];
-      } else {
-        expect(request.method, 'POST');
-        expect(request.url.path, '/rest/v1/rpc/shelter_registration_readiness');
+      expect(request.method, 'POST');
+      expect(
+        request.url.path,
+        managedOnly
+            ? '/rest/v1/rpc/managed_shelter_registration_readiness'
+            : '/rest/v1/rpc/shelter_registration_readiness',
+      );
+      if (!managedOnly) {
         expect(jsonDecode(request.body), {'p_shelter_id': ?shelterId});
-        body = response;
       }
       return http.Response(
-        jsonEncode(body),
+        jsonEncode(response),
         200,
         headers: {'content-type': 'application/json'},
         request: request,

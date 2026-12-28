@@ -297,7 +297,7 @@ as BolivianDepartment?,
 /// @nodoc
 mixin _$ShelterRegistration {
 
- String get id; ShelterRegistrationStatus get status; ShelterRegistrationDetails get details; String? get rejectionReason;
+ String get id; ShelterRegistrationStatus get status; ShelterRegistrationDetails get details; bool get identityVerified; String? get rejectionReason;
 /// Create a copy of ShelterRegistration
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -309,20 +309,20 @@ $ShelterRegistrationCopyWith<ShelterRegistration> get copyWith => _$ShelterRegis
 @override
 bool operator ==(Object other) {
   final _this = this as ShelterRegistration;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ShelterRegistration&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.details, _this.details) || other.details == _this.details)&&(identical(other.rejectionReason, _this.rejectionReason) || other.rejectionReason == _this.rejectionReason));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ShelterRegistration&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.details, _this.details) || other.details == _this.details)&&(identical(other.identityVerified, _this.identityVerified) || other.identityVerified == _this.identityVerified)&&(identical(other.rejectionReason, _this.rejectionReason) || other.rejectionReason == _this.rejectionReason));
 }
 
 
 @override
 int get hashCode {
   final _this = this as ShelterRegistration;
-  return Object.hash(runtimeType,_this.id,_this.status,_this.details,_this.rejectionReason);
+  return Object.hash(runtimeType,_this.id,_this.status,_this.details,_this.identityVerified,_this.rejectionReason);
 }
 
 @override
 String toString() {
   final _this = this as ShelterRegistration;
-  return 'ShelterRegistration(id: ${_this.id}, status: ${_this.status}, details: ${_this.details}, rejectionReason: ${_this.rejectionReason})';
+  return 'ShelterRegistration(id: ${_this.id}, status: ${_this.status}, details: ${_this.details}, identityVerified: ${_this.identityVerified}, rejectionReason: ${_this.rejectionReason})';
 }
 
 
@@ -333,7 +333,7 @@ abstract mixin class $ShelterRegistrationCopyWith<$Res>  {
   factory $ShelterRegistrationCopyWith(ShelterRegistration value, $Res Function(ShelterRegistration) _then) = _$ShelterRegistrationCopyWithImpl;
 @useResult
 $Res call({
- String id, ShelterRegistrationStatus status, ShelterRegistrationDetails details, String? rejectionReason
+ String id, ShelterRegistrationStatus status, ShelterRegistrationDetails details, bool identityVerified, String? rejectionReason
 });
 
 
@@ -350,12 +350,13 @@ class _$ShelterRegistrationCopyWithImpl<$Res>
 
 /// Create a copy of ShelterRegistration
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? status = null,Object? details = null,Object? rejectionReason = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? status = null,Object? details = null,Object? identityVerified = null,Object? rejectionReason = freezed,}) {
   return _then(ShelterRegistration(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as ShelterRegistrationStatus,details: null == details ? _self.details : details // ignore: cast_nullable_to_non_nullable
-as ShelterRegistrationDetails,rejectionReason: freezed == rejectionReason ? _self.rejectionReason : rejectionReason // ignore: cast_nullable_to_non_nullable
+as ShelterRegistrationDetails,identityVerified: null == identityVerified ? _self.identityVerified : identityVerified // ignore: cast_nullable_to_non_nullable
+as bool,rejectionReason: freezed == rejectionReason ? _self.rejectionReason : rejectionReason // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -450,10 +451,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  ShelterRegistrationStatus status,  ShelterRegistrationDetails details,  String? rejectionReason)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  ShelterRegistrationStatus status,  ShelterRegistrationDetails details,  bool identityVerified,  String? rejectionReason)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ShelterRegistration() when $default != null:
-return $default(_that.id,_that.status,_that.details,_that.rejectionReason);case _:
+return $default(_that.id,_that.status,_that.details,_that.identityVerified,_that.rejectionReason);case _:
   return orElse();
 
 }
@@ -471,10 +472,10 @@ return $default(_that.id,_that.status,_that.details,_that.rejectionReason);case 
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  ShelterRegistrationStatus status,  ShelterRegistrationDetails details,  String? rejectionReason)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  ShelterRegistrationStatus status,  ShelterRegistrationDetails details,  bool identityVerified,  String? rejectionReason)  $default,) {final _that = this;
 switch (_that) {
 case _ShelterRegistration():
-return $default(_that.id,_that.status,_that.details,_that.rejectionReason);case _:
+return $default(_that.id,_that.status,_that.details,_that.identityVerified,_that.rejectionReason);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -491,10 +492,10 @@ return $default(_that.id,_that.status,_that.details,_that.rejectionReason);case 
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  ShelterRegistrationStatus status,  ShelterRegistrationDetails details,  String? rejectionReason)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  ShelterRegistrationStatus status,  ShelterRegistrationDetails details,  bool identityVerified,  String? rejectionReason)?  $default,) {final _that = this;
 switch (_that) {
 case _ShelterRegistration() when $default != null:
-return $default(_that.id,_that.status,_that.details,_that.rejectionReason);case _:
+return $default(_that.id,_that.status,_that.details,_that.identityVerified,_that.rejectionReason);case _:
   return null;
 
 }
@@ -506,12 +507,13 @@ return $default(_that.id,_that.status,_that.details,_that.rejectionReason);case 
 
 
 class _ShelterRegistration implements ShelterRegistration {
-  const _ShelterRegistration({required this.id, required this.status, required this.details, this.rejectionReason});
+  const _ShelterRegistration({required this.id, required this.status, required this.details, this.identityVerified = false, this.rejectionReason});
   
 
 @override final  String id;
 @override final  ShelterRegistrationStatus status;
 @override final  ShelterRegistrationDetails details;
+@override@JsonKey() final  bool identityVerified;
 @override final  String? rejectionReason;
 
 /// Create a copy of ShelterRegistration
@@ -524,18 +526,18 @@ _$ShelterRegistrationCopyWith<_ShelterRegistration> get copyWith => __$ShelterRe
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ShelterRegistration&&(identical(other.id, id) || other.id == id)&&(identical(other.status, status) || other.status == status)&&(identical(other.details, details) || other.details == details)&&(identical(other.rejectionReason, rejectionReason) || other.rejectionReason == rejectionReason));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ShelterRegistration&&(identical(other.id, id) || other.id == id)&&(identical(other.status, status) || other.status == status)&&(identical(other.details, details) || other.details == details)&&(identical(other.identityVerified, identityVerified) || other.identityVerified == identityVerified)&&(identical(other.rejectionReason, rejectionReason) || other.rejectionReason == rejectionReason));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,status,details,rejectionReason);
+    return Object.hash(runtimeType,id,status,details,identityVerified,rejectionReason);
 }
 
 @override
 String toString() {
-    return 'ShelterRegistration(id: $id, status: $status, details: $details, rejectionReason: $rejectionReason)';
+    return 'ShelterRegistration(id: $id, status: $status, details: $details, identityVerified: $identityVerified, rejectionReason: $rejectionReason)';
 }
 
 
@@ -546,7 +548,7 @@ abstract mixin class _$ShelterRegistrationCopyWith<$Res> implements $ShelterRegi
   factory _$ShelterRegistrationCopyWith(_ShelterRegistration value, $Res Function(_ShelterRegistration) _then) = __$ShelterRegistrationCopyWithImpl;
 @override @useResult
 $Res call({
- String id, ShelterRegistrationStatus status, ShelterRegistrationDetails details, String? rejectionReason
+ String id, ShelterRegistrationStatus status, ShelterRegistrationDetails details, bool identityVerified, String? rejectionReason
 });
 
 
@@ -563,12 +565,13 @@ class __$ShelterRegistrationCopyWithImpl<$Res>
 
 /// Create a copy of ShelterRegistration
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? status = null,Object? details = null,Object? rejectionReason = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? status = null,Object? details = null,Object? identityVerified = null,Object? rejectionReason = freezed,}) {
   return _then(_ShelterRegistration(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as ShelterRegistrationStatus,details: null == details ? _self.details : details // ignore: cast_nullable_to_non_nullable
-as ShelterRegistrationDetails,rejectionReason: freezed == rejectionReason ? _self.rejectionReason : rejectionReason // ignore: cast_nullable_to_non_nullable
+as ShelterRegistrationDetails,identityVerified: null == identityVerified ? _self.identityVerified : identityVerified // ignore: cast_nullable_to_non_nullable
+as bool,rejectionReason: freezed == rejectionReason ? _self.rejectionReason : rejectionReason // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }

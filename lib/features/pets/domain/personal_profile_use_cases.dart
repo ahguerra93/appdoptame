@@ -3,7 +3,11 @@ import 'personal_profile.dart';
 
 abstract interface class PersonalProfileRepository {
   Future<PersonalProfile?> load(String accountId);
-  Future<PersonalProfile?> save(String accountId, PersonalProfile profile);
+  Future<PersonalProfile?> save(
+    String accountId,
+    PersonalProfile profile, {
+    bool includeLocation = true,
+  });
 }
 
 enum PersonalProfileFailure implements Exception { unavailable }
@@ -31,8 +35,13 @@ final class SavePersonalProfile {
 
   Future<PersonalProfile> call(
     String accountId,
-    PersonalProfile profile,
-  ) async =>
-      await _repository.save(accountId, profile) ??
+    PersonalProfile profile, {
+    bool includeLocation = true,
+  }) async =>
+      await _repository.save(
+        accountId,
+        profile,
+        includeLocation: includeLocation,
+      ) ??
       (throw PersonalProfileFailure.unavailable);
 }

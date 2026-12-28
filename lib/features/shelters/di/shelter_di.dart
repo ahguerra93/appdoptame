@@ -1,6 +1,14 @@
+import '../data/supabase_shelter_info_repository.dart';
+import '../domain/shelter_info.dart';
+import '../presentation/cubit/shelter_info_cubit.dart';
+
 import 'package:get_it/get_it.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../data/supabase_adopter_identity_review_repository.dart';
+import '../domain/adopter_identity_review.dart';
+import '../presentation/cubit/adopter_identity_review_cubit.dart';
 
 import '../data/supabase_shelter_identity_repository.dart';
 import '../data/supabase_shelter_registration_repository.dart';
@@ -39,6 +47,21 @@ import '../presentation/cubit/shelter_registration_readiness_cubit.dart';
 import '../presentation/pet_photo_picker.dart';
 
 void registerShelters(GetIt locator) {
+  locator.registerLazySingleton<ShelterInfoRepository>(
+    () => SupabaseShelterInfoRepository(locator<SupabaseClient>()),
+  );
+  locator.registerLazySingleton(() => LoadShelterInfo(locator()));
+  locator.registerFactoryParam<ShelterInfoCubit, String, void>(
+    (accountId, _) => ShelterInfoCubit(locator(), accountId),
+  );
+  locator.registerLazySingleton<AdopterIdentityReviewRepository>(
+    () => SupabaseAdopterIdentityReviewRepository(locator()),
+  );
+  locator.registerLazySingleton(() => ReviewAdopterIdentity(locator()));
+  locator.registerFactoryParam<AdopterIdentityReviewCubit, String, String>(
+    (accountId, requestId) =>
+        AdopterIdentityReviewCubit(locator(), accountId, requestId),
+  );
   locator.registerLazySingleton<ShelterCoverRepository>(
     () => SupabaseShelterCoverRepository(locator<SupabaseClient>()),
   );
@@ -50,13 +73,20 @@ void registerShelters(GetIt locator) {
     () => SupabaseShelterRegistrationRepository(locator<SupabaseClient>()),
   );
   locator.registerLazySingleton(() => LoadShelterRegistration(locator()));
+  locator.registerLazySingleton(() => LoadShelterRegistrationPhone(locator()));
   locator.registerLazySingleton(() => SaveShelterRegistration(locator()));
   locator.registerLazySingleton(
     () => ManageShelterRegistrationPhotos(locator()),
   );
-  locator.registerFactoryParam<ShelterDataCubit, String, void>(
-    (accountId, _) =>
-        ShelterDataCubit(accountId, locator(), locator(), locator(), locator()),
+  locator.registerFactoryParam<ShelterDataCubit, String, String?>(
+    (accountId, shelterId) => ShelterDataCubit(
+      accountId,
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      shelterId,
+    ),
   );
   locator.registerLazySingleton<ShelterRegistrationReadinessRepository>(
     () => SupabaseShelterRegistrationReadinessRepository(

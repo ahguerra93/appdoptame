@@ -104,6 +104,43 @@ void main() {
     },
   );
 
+  test(
+    'shelter contact updates omit stored personal location fields',
+    () async {
+      final client = await _signedInClient((request) {
+        expect(request.method, 'PATCH');
+        expect(request.url.path, '/rest/v1/profiles');
+        expect(request.url.queryParameters['id'], 'eq.$_accountId');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body, {
+          'first_name': 'Lucía',
+          'first_surname': 'Pérez',
+          'second_surname': null,
+          'phone': '+59171234567',
+          'birth_date': '1996-02-29',
+        });
+        return [
+          {'id': _accountId, ..._values, ...body},
+        ];
+      });
+      final save = SavePersonalProfile(
+        SupabasePersonalProfileRepository(client),
+      );
+      final draft = completedPersonalProfile.copyWith(
+        firstName: 'Lucía',
+        secondSurname: null,
+        address: null,
+        city: null,
+        department: null,
+      );
+
+      final saved = await save(_accountId, draft, includeLocation: false);
+      expect(saved.address, completedPersonalProfile.address);
+      expect(saved.city, completedPersonalProfile.city);
+      expect(saved.department, completedPersonalProfile.department);
+    },
+  );
+
   test('updates only the profile fields and requires a returned row', () async {
     var returnRow = true;
     var requests = 0;

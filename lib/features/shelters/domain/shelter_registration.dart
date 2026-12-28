@@ -24,6 +24,7 @@ abstract class ShelterRegistration with _$ShelterRegistration {
     required String id,
     required ShelterRegistrationStatus status,
     required ShelterRegistrationDetails details,
+    @Default(false) bool identityVerified,
     String? rejectionReason,
   }) = _ShelterRegistration;
 }

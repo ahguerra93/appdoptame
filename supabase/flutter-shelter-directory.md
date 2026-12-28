@@ -1,39 +1,14 @@
 # Loading the shelter directory in Flutter
 
-Use the **Refugios** carousel on `HomeScreen` to show approved shelters to signed-in adopters. Each card needs the shelter's ID, name, city, and cover photo when available. Use the existing icon for shelters without a cover.
+Use the **Refugios** carousel on `HomeScreen` to show shelters with complete registrations to signed-in adopters. Each card needs the shelter's ID, name, city, and cover photo when available. Show the verified icon beside the shelter name when `identity_verified` is true. Use the existing placeholder for shelters without a cover.
 
 ## Supabase prerequisite
 
 In `appdoptame_dev`, the `shelters` read policy lets representatives read their own records and admins read all records. The adopter directory uses a separate read endpoint because the table also contains onboarding contact information and review fields.
 
-The [directory migration](migrations/20261214132235_list_approved_shelters.sql) defines the authenticated `list_approved_shelters()` RPC. It returns every approved shelter, including shelters with zero adoptable pets, through a public invoker wrapper around a private function with narrowly scoped output.
+The authenticated `list_approved_shelters()` RPC returns the ID, name, city, and `identity_verified` flag of each complete pending or approved shelter, including shelters with zero adoptable pets. The flag comes from the shelter’s approved identity attempt. Identity records and documents stay private.
 
-```sql
-create function app_private.list_approved_shelters()
-returns table (id uuid, name text, city text)
-language sql stable security definer
-set search_path = ''
-as $$
-    select s.id, s.name, s.city
-    from public.shelters s
-    where s.status = 'approved' and (select auth.uid()) is not null;
-$$;
-
-create function public.list_approved_shelters()
-returns table (id uuid, name text, city text)
-language sql stable security invoker
-set search_path = ''
-as $$
-    select * from app_private.list_approved_shelters();
-$$;
-
-revoke execute on function app_private.list_approved_shelters(),
-    public.list_approved_shelters() from public, anon, authenticated, service_role;
-grant execute on function app_private.list_approved_shelters(),
-    public.list_approved_shelters() to authenticated;
-```
-
-The migration is deployed to dev. For the representative's own approved shelter, use `findApprovedShelter` in the shelter data layer. The admin review flow can query `shelters` directly under the admin policy.
+For the representative's own shelter with a complete registration, use `findManagedShelter` in the shelter data layer. The admin review flow can query `shelters` directly under the admin policy.
 
 ## Flutter query
 

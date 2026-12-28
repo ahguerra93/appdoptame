@@ -14,6 +14,7 @@ abstract class ShelterDirectoryRow with _$ShelterDirectoryRow {
     required String id,
     required String name,
     required String city,
+    @Default(false) bool identityVerified,
     ShelterCover? cover,
   }) = _ShelterDirectoryRow;
 
@@ -27,12 +28,18 @@ abstract class ShelterDirectoryRow with _$ShelterDirectoryRow {
         id: id,
         name: name,
         city: city,
+        identityVerified: row['identity_verified'] == true,
         cover: shelterCoverFromResponse(row['photos']),
       );
     }
     throw const FormatException('Invalid shelter directory entry');
   }
 
-  ShelterDirectoryEntry toEntity() =>
-      ShelterDirectoryEntry(id: id, name: name, city: city, cover: cover);
+  ShelterDirectoryEntry toEntity() => ShelterDirectoryEntry(
+    id: id,
+    name: name,
+    city: city,
+    cover: cover,
+    identityVerified: identityVerified,
+  );
 }

@@ -1,5 +1,7 @@
 # Loading adoptable pets in Flutter
 
+For a pet detail, call the read-only `adoption_request_readiness` RPC with `p_pet_id`. A request is active in `awaiting_verification`, `pending`, or `in_progress`. Show **Ver solicitud** for these statuses. If the pet has left `available_pets`, an applicant with an active request can still load the detail from `pets` under the applicant read policy.
+
 Use the deployed `list-pets` Edge Function with `scope: 'catalog'` for **Adopta** and the pets available at a specific shelter. It reads from `available_pets`, which returns listed pets from approved shelters and excludes pets reserved by an in-progress adoption. A pet can still appear while applications are pending. The Edge Function sorts the catalog by publication date. **Inicio → Recién llegados** uses the creation-date query below.
 
 ## Fetch a page

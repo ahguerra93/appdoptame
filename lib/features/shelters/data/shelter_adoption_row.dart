@@ -52,7 +52,13 @@ abstract class ShelterAdoptionRow with _$ShelterAdoptionRow {
     throw const FormatException('Invalid shelter adoption request');
   }
 
-  ShelterAdoption toEntity(String petName) => ShelterAdoption(
+  ShelterAdoption toEntity(
+    String petName, {
+    Uri? coverPhotoUrl,
+    DateTime? coverPhotoExpiresAt,
+  }) => ShelterAdoption(
+    coverPhotoUrl: coverPhotoUrl,
+    coverPhotoExpiresAt: coverPhotoExpiresAt,
     id: requestId,
     petName: petName,
     status: status,

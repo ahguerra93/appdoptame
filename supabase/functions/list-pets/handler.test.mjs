@@ -45,7 +45,7 @@ test('catalog filters, stable pagination, single cover signing batch', async () 
   assert.deepEqual(JSON.parse(calls[3].options.body), { paths: [path], expiresIn: 900 });
   assert.equal(calls.length, 4);
 });
-test('shelter inventory requires approval and ownership, including main query', async () => {
+test('shelter inventory checks registration eligibility and ownership in both queries', async () => {
   const { invoke, calls } = setup();
   const response = await invoke({ scope: 'shelter', shelter_id: shelter, listing_status: 'draft' });
   assert.equal(response.status, 200);
@@ -53,7 +53,7 @@ test('shelter inventory requires approval and ownership, including main query', 
   assert.equal(calls.some(({ u }) => u.pathname === '/rest/v1/favorites'), false);
   assert.equal(calls[1].u.searchParams.get('representative_id'), `eq.${uid}`);
   assert.equal(calls[2].u.pathname, '/rest/v1/pets');
-  assert.equal(calls[2].u.searchParams.get('shelters.status'), 'eq.approved');
+  assert.equal(calls[2].u.searchParams.get('shelters.can_operate'), 'is.true');
   assert.equal(calls[2].u.searchParams.get('shelters.representative_id'), `eq.${uid}`);
   assert.equal(calls[2].u.searchParams.get('listing_status'), 'in.(draft)');
   assert.equal(calls[2].u.searchParams.get('order'), 'created_at.desc,id.asc');

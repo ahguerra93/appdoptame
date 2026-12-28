@@ -19,7 +19,6 @@ declare
     application_c uuid;
     new_shelter uuid;
     current_request public.adoption_requests;
-    current_shelter public.shelters;
     current_pet public.pets;
     document public.identity_document_type;
     object_path text;
@@ -29,6 +28,13 @@ begin
     assert not has_function_privilege('anon', 'public.start_identity_verification()', 'EXECUTE');
 
     assert not has_function_privilege('authenticated', 'public.start_identity_verification()', 'EXECUTE');
+
+    insert into storage.objects (bucket_id, name)
+    select 'shelter-photos', id::text || '/workflow-qa.jpg' from public.shelters
+    where representative_id in (shelter_rep_a, shelter_rep_b);
+    insert into public.shelter_photos (shelter_id, provider, bucket, object_key, sort_order)
+    select id, 'supabase', 'shelter-photos', id::text || '/workflow-qa.jpg', 0
+    from public.shelters where representative_id in (shelter_rep_a, shelter_rep_b);
 
     set local role authenticated;
     perform set_config('request.jwt.claim.sub', adopter_a::text, true);
@@ -48,14 +54,15 @@ begin
     assert (public.review_adoption_identity(application_b, replacement_id, true)).status = 'approved';
 
     reset role;
-    insert into public.shelters (representative_id, name, contact_email, phone, address, city)
-    values (adopter_b, 'QA Review Shelter', 'qa-review@example.com', '+12025550102', 'Test address', 'La Paz')
+    insert into public.shelters (
+        representative_id, name, contact_email, phone, address, city, status,
+        reviewed_by, reviewed_at, rejection_reason
+    )
+    values (adopter_b, 'QA Review Shelter', 'qa-review@example.com', '+12025550102',
+        'Test address', 'La Paz', 'rejected', admin_id, now(), 'QA prior rejection')
     returning id into new_shelter;
 
     set local role authenticated;
-    perform set_config('request.jwt.claim.sub', admin_id::text, true);
-    current_shelter := public.review_shelter(new_shelter, false, 'QA retry');
-    assert current_shelter.status = 'rejected';
     perform set_config('request.jwt.claim.sub', adopter_b::text, true);
     assert (public.resubmit_shelter(new_shelter)).status = 'pending';
     replacement_id := (public.start_shelter_identity(new_shelter)).id;
@@ -75,7 +82,7 @@ begin
     insert into public.shelter_photos (shelter_id, provider, bucket, object_key, sort_order)
     values (new_shelter, 'supabase', 'shelter-photos', object_path, 0);
     perform set_config('request.jwt.claim.sub', admin_id::text, true);
-    assert (public.review_shelter(new_shelter, true)).status = 'approved';
+    assert app_private.shelter_can_operate(new_shelter);
 
     perform set_config('request.jwt.claim.sub', shelter_rep_a::text, true);
     assert (select good_with_people is null from public.pets where id = pet_a);

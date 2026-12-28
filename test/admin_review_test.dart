@@ -11,6 +11,7 @@ import 'package:appdoptame/features/admin/presentation/cubit/admin_identity_revi
 import 'package:appdoptame/features/auth/domain/account_access.dart';
 import 'package:appdoptame/features/auth/domain/auth_account.dart';
 import 'package:flutter/material.dart';
+import 'package:appdoptame/common/widgets/shelter_name.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -68,7 +69,7 @@ void main() {
       tester,
       AppRoutes.adminShelters,
       repository: FakeAdminShelterRepository(
-        shelters: [pendingShelter, approved, rejectedShelter],
+        shelters: [pendingIdentityShelter, approved, rejectedShelter],
       ),
     );
 
@@ -76,7 +77,7 @@ void main() {
     expect(_selectedPeriod(tester), 'current');
     expect(find.text('Datos de ejemplo. Acciones simuladas.'), findsNothing);
 
-    await _tap(tester, find.text('Solicitudes pasadas'));
+    await _tap(tester, find.text('Verificaciones pasadas'));
     expect(_selectedPeriod(tester), 'past');
     expect(_requestTitles(tester), ['Casa Patitas', 'Casa Animal']);
     await _tap(tester, find.text('Casa Animal'));
@@ -90,104 +91,15 @@ void main() {
     expect(_requestTitles(tester), ['Casa Patitas', 'Casa Animal']);
   });
 
-  testWidgets('Approval submits once and moves a shelter to the past list', (
-    tester,
-  ) async {
-    final approval = Completer<void>();
-    final repository = FakeAdminShelterRepository(
-      shelters: [pendingShelter.copyWith(postalCode: '101')],
-    )..onApprove = (_) => approval.future;
-    final router = await _open(
-      tester,
-      AppRoutes.adminShelters,
-      repository: repository,
-    );
-    await _tap(tester, find.text('Refugio Huellas'));
-    expect(find.text('Datos del refugio'), findsOneWidget);
-    expect(find.text('huellas@example.test'), findsOneWidget);
-    expect(find.text('Calle Huellas, La Paz'), findsOneWidget);
-    expect(find.text('Código postal'), findsNothing);
-    expect(find.text('101'), findsNothing);
-    expect(find.text('Verificación del representante'), findsOneWidget);
-    expect(find.text('Aprobada'), findsOneWidget);
-
-    final button = find.widgetWithText(FilledButton, 'Aprobar');
-    await Scrollable.ensureVisible(tester.element(button));
-    await tester.pumpAndSettle();
-    await tester.tap(button);
-    await tester.pump();
-    expect(tester.widget<FilledButton>(button).onPressed, isNull);
-    expect(repository.approvals, ['huellas']);
-
-    approval.complete();
-    await tester.pumpAndSettle();
-    expect(router.state.uri.path, AppRoutes.adminShelters);
-    expect(find.text('Solicitud aprobada.'), findsOneWidget);
-    expect(find.text('No hay solicitudes actuales.'), findsOneWidget);
-    expect(find.text('Refugio Huellas'), findsNothing);
-    await _tap(tester, find.text('Solicitudes pasadas'));
-    await _tap(tester, find.text('Refugio Huellas'));
-    expect(find.text('Estado: Aprobada'), findsOneWidget);
-    expect(find.text('Aprobar'), findsNothing);
-  });
-
   testWidgets(
-    'A direct link shows why an unverified shelter cannot be approved',
+    'A shelter detail offers identity review without registration decisions',
     (tester) async {
-      final repository = FakeAdminShelterRepository(
-        shelters: [pendingIdentityShelter],
-      );
-      await _open(
-        tester,
-        '${AppRoutes.adminShelters}/huellas',
-        repository: repository,
-      );
+      await _open(tester, _requestLocation);
+      expect(find.text('Datos del refugio'), findsOneWidget);
       expect(find.text('Verificación del representante'), findsOneWidget);
       expect(find.text('Pendiente'), findsOneWidget);
-      expect(
-        find.text('El representante necesita una verificación aprobada.'),
-        findsOneWidget,
-      );
-      final button = find.widgetWithText(FilledButton, 'Aprobar');
-      expect(tester.widget<FilledButton>(button).onPressed, isNull);
-      expect(repository.approvals, isEmpty);
-    },
-  );
-
-  testWidgets(
-    'A failed approval can be retried and a conflict reloads the decision',
-    (tester) async {
-      final repository = FakeAdminShelterRepository();
-      repository.onApprove = (id) async {
-        if (repository.approvals.length == 1) throw Exception('Offline');
-        repository.entries[id] = rejectedShelter.copyWith(
-          request: pendingShelter.request.copyWith(
-            status: AdminShelterStatus.rejected,
-          ),
-        );
-        throw const AdminShelterReviewConflict();
-      };
-      await _open(
-        tester,
-        '${AppRoutes.adminShelters}/huellas',
-        repository: repository,
-      );
-      await _tap(tester, find.text('Aprobar'));
-      expect(
-        find.text('No pudimos aprobar la solicitud. Inténtalo de nuevo.'),
-        findsOneWidget,
-      );
-      await _tap(tester, find.text('Aprobar'));
-      expect(find.text('Estado: Rechazada'), findsOneWidget);
       expect(find.text('Aprobar'), findsNothing);
-      expect(
-        find.text(
-          'Actualizamos la solicitud. Revisa su estado antes de continuar.',
-        ),
-        findsOneWidget,
-      );
-      await _tap(tester, find.byType(BackButton));
-      expect(find.text('No hay solicitudes actuales.'), findsOneWidget);
+      expect(find.text('Rechazar'), findsNothing);
     },
   );
 
@@ -249,7 +161,7 @@ void main() {
     final button = find.widgetWithText(FilledButton, 'Aprobar identidad');
     await _tap(tester, button);
     expect(
-      find.text('No pudimos aprobar la identidad. Inténtalo de nuevo.'),
+      find.text('No pudimos guardar la decisión. Inténtalo de nuevo.'),
       findsOneWidget,
     );
     await Scrollable.ensureVisible(tester.element(button));
@@ -260,7 +172,6 @@ void main() {
       'huellas-identity',
       'huellas-identity',
     ]);
-    expect(repository.approvals, isEmpty);
 
     approval.complete();
     await tester.pumpAndSettle();
@@ -268,12 +179,7 @@ void main() {
     expect(find.text('Identidad aprobada.'), findsOneWidget);
     expect(tester.widget<ListTile>(tile).onTap, isNull);
     expect(find.text('Aprobada'), findsOneWidget);
-    expect(
-      tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Aprobar'))
-          .onPressed,
-      isNotNull,
-    );
+    expect(find.text('Aprobar'), findsNothing);
   });
 
   testWidgets('An open ID image closes when the admin session changes', (
@@ -299,10 +205,36 @@ void main() {
     expect(find.byType(InteractiveViewer), findsNothing);
   });
 
+  testWidgets('An admin can reject identity after shelter approval', (
+    tester,
+  ) async {
+    final repository = FakeAdminShelterRepository(
+      shelters: [
+        pendingIdentityShelter.copyWith(
+          request: pendingIdentityShelter.request.copyWith(
+            status: AdminShelterStatus.approved,
+          ),
+        ),
+      ],
+    );
+    await _open(tester, _identityLocation, repository: repository);
+    await _tap(tester, find.text('Rechazar identidad'));
+    await tester.enterText(find.byType(TextField), 'La foto está borrosa.');
+    await _tap(tester, find.widgetWithText(FilledButton, 'Rechazar'));
+    expect(repository.identityRejections, [
+      ('huellas-identity', 'La foto está borrosa.'),
+    ]);
+    expect(
+      repository.entries['huellas']?.request.status,
+      AdminShelterStatus.approved,
+    );
+    expect(find.text('Identidad rechazada.'), findsOneWidget);
+  });
+
   testWidgets('Direct identity links require an admin and a pending attempt', (
     tester,
   ) async {
-    final repository = FakeAdminShelterRepository();
+    final repository = FakeAdminShelterRepository(shelters: [pendingShelter]);
     final auth = FakeAuthRepository.signedIn()
       ..checkAccess = (_) async => const AccountAccess(permissions: {});
     final router = await _open(
@@ -386,12 +318,7 @@ void main() {
     );
     await _tap(tester, find.text('Reintentar fotos'));
     expect(find.text('Sin fotos del refugio'), findsOneWidget);
-    expect(
-      tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Aprobar'))
-          .onPressed,
-      isNull,
-    );
+    expect(find.text('Aprobar'), findsNothing);
   });
 
   testWidgets('The shelter banner pages through registered photos', (
@@ -426,10 +353,13 @@ void main() {
           return first.future;
         };
       await _open(tester, AppRoutes.adminShelters, repository: repository);
-      expect(find.text('No pudimos cargar las solicitudes.'), findsOneWidget);
+      expect(
+        find.text('No pudimos cargar las verificaciones.'),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Reintentar'));
       await tester.pump();
-      final past = find.text('Solicitudes pasadas');
+      final past = find.text('Verificaciones pasadas');
       await Scrollable.ensureVisible(tester.element(past));
       await tester.tap(past);
       await tester.pumpAndSettle();
@@ -515,7 +445,7 @@ void main() {
       expect(find.text('Cambiar a la vista de adopción'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      await _tap(tester, find.text('Solicitudes pasadas'));
+      await _tap(tester, find.text('Verificaciones pasadas'));
 
       final scrollable = find.byType(Scrollable);
       final request = find.text('Casa Animal');
@@ -580,7 +510,7 @@ Future<void> _waitForImageWork(
 
 List<String> _requestTitles(WidgetTester tester) => tester
     .widgetList<ListTile>(find.byType(ListTile))
-    .map((tile) => (tile.title! as Text).data!)
+    .map((tile) => (tile.title! as ShelterName).name)
     .toList();
 
 String _selectedPeriod(WidgetTester tester) {

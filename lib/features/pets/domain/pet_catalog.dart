@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'adoption_request_readiness.dart';
 import 'pet_attributes.dart';
 import 'pet_catalog_filters.dart';
 
@@ -50,11 +51,18 @@ abstract class PetCatalogPage with _$PetCatalogPage {
 
 @freezed
 abstract class CatalogPetProfile with _$CatalogPetProfile {
+  const CatalogPetProfile._();
+
   const factory CatalogPetProfile({
     required CatalogPet pet,
     required String? shelterName,
+    @Default(false) bool shelterIdentityVerified,
     required List<CatalogPetPhoto> gallery,
+    AdoptionRequestReadiness? adoption,
   }) = _CatalogPetProfile;
+
+  bool get hasActiveAdoptionRequest =>
+      adoption?.requestStatus?.isActive ?? false;
 }
 
 @freezed

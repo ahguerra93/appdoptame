@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:appdoptame/features/admin/data/supabase_admin_shelter_repository.dart';
 import 'package:appdoptame/features/admin/domain/admin_identity_review.dart';
-import 'package:appdoptame/features/admin/domain/admin_shelter_repository.dart';
 import 'package:appdoptame/features/admin/domain/admin_shelter_request.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -281,32 +280,6 @@ void main() {
       );
       empty = true;
       expect(await repository.loadPhotos(_shelterId), isEmpty);
-    },
-  );
-
-  test(
-    'calls review_shelter with exact approval arguments and maps conflicts',
-    () async {
-      var calls = 0;
-      final repository = _repository((request) async {
-        expect(request.method, 'POST');
-        expect(request.url.path, '/rest/v1/rpc/review_shelter');
-        expect(jsonDecode(request.body), {
-          'p_shelter_id': _shelterId,
-          'p_approved': true,
-        });
-        if (++calls == 1) return _json(_summary(_shelterId, 'approved'));
-        return _json({
-          'code': '22023',
-          'message': 'Only pending shelters can be reviewed',
-        }, status: 400);
-      });
-
-      await repository.approve(_shelterId);
-      await expectLater(
-        repository.approve(_shelterId),
-        throwsA(isA<AdminShelterReviewConflict>()),
-      );
     },
   );
 }
